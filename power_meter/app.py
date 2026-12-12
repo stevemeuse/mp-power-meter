@@ -18,7 +18,7 @@ from .protocol import Reading
 from .settings import Settings, auto_scale
 from .setup_dialog import SetupDialog
 from .stats import CSV_HEADER, Measurement, Tracker, csv_row
-from .style import (BAD_COLOR, BG_COLOR, FORWARD_COLOR, GOOD_COLOR, OFFLINE, REC_COLOR,
+from .style import (BAD_COLOR, BG_COLOR, DIM_TEXT, FORWARD_COLOR, GOOD_COLOR, OFFLINE, REC_COLOR,
                     REFLECTED_COLOR, TEXT_COLOR, WARN_COLOR, Hud, PillButton, ReadoutBox,
                     swr_color)
 from .widgets import BarMeter, StripChart
@@ -36,8 +36,9 @@ LINK_COLORS = {"ok": GOOD_COLOR,             # readings arriving
 LAYOUTS = (("full", "&Full", "Ctrl+Shift+1"),
            ("meter", "&Meter only", "Ctrl+Shift+2"),
            ("small", "&Small", "Ctrl+Shift+3"))
-OK_COLOR = "#2a9d4b"          # rotor's status-bar colours
-ERR_COLOR = "#c0392b"
+# Status-bar text colours: the bright ones, as the status bar is dark like the window.
+OK_COLOR = GOOD_COLOR.name()
+ERR_COLOR = BAD_COLOR.name()
 
 
 class MainWindow(QMainWindow):
@@ -159,6 +160,9 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(canvas)
 
         sb = self.statusBar()
+        sb.setStyleSheet(f"QStatusBar {{ background: {BG_COLOR.name()}; }}"
+                         f"QStatusBar, QStatusBar QLabel {{ color: {DIM_TEXT.name()}; }}"
+                         "QStatusBar::item { border: none; }")
         self.st_msg = QLabel()
         self.st_log = QLabel()
         self.st_tx = QLabel()
