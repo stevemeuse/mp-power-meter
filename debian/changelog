@@ -1,3 +1,10 @@
+mp-power-meter (0.1.6) unstable; urgency=medium
+
+  * The status bar in the Full and Meter only layouts is dark to match the
+    window.
+
+ -- Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com>  Sat, 12 Dec 2026 12:46:26 -0500
+
 mp-power-meter (0.1.5) unstable; urgency=medium
 
   * Upgrades restart mp-power-meterd if it is enabled. Before, an upgrade
