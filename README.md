@@ -5,7 +5,7 @@ Software for the **TelePost LP-100A** digital vector RF wattmeter on Linux:
 - **`mp-power-meterd`**: a daemon that owns the meter's serial port, polls it,
   and shares it with any number of clients over TCP (port 4534).
 - **`mp-power-meter`**: a Qt6 window showing forward and reflected power,
-  SWR, peak and average power, return loss, |Z| and phase, and the
+  SWR, peak and average power, return loss, |Z|, phase, R and X, and the
   meter's Peak/Average/Tune Up setting, with a strip chart
   and CSV recording.
   View ▸ Full / Meter only / Small switches between the whole window, just the
@@ -16,7 +16,17 @@ Software for the **TelePost LP-100A** digital vector RF wattmeter on Linux:
   recording if it was on when you quit.
 - **`mp-power-meter-cli`**: the same readings in a terminal or script.
 
-![MP Power Meter main window](images/main-window.png)
+![MP Power Meter, Full layout, transmitting about 8 W](images/main-window.png)
+
+**Meter only** keeps the read-out and bars:
+
+![Meter only layout](images/meter-only.png)
+
+**Small** is a compact strip of forward, reflected and SWR, with the connection
+dot and, under it, the meter's Peak/Average/Tune Up letter (w, W or T) as the
+meter shows it:
+
+![Small layout](images/small.png)
 
 The window and the CLI can talk to the meter **directly** on its serial port,
 or **through the daemon**. If you pick the serial port while the daemon owns
