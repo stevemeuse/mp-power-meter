@@ -12,5 +12,8 @@ override_dh_python3:
 	dh_python3 /usr/share/mp-power-meter
 
 # Installed but not enabled: the user sets the serial device first.
+# No --no-start: deb-systemd-invoke never starts a disabled unit, so a fresh
+# install still leaves it off, but an upgrade restarts a daemon that is enabled
+# (--no-start left it stopped after every upgrade).
 override_dh_installsystemd:
-	dh_installsystemd --no-enable --no-start mp-power-meterd.service
+	dh_installsystemd --no-enable mp-power-meterd.service

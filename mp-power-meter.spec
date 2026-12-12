@@ -2,7 +2,7 @@
 %{!?_unitdir:%global _unitdir %{_prefix}/lib/systemd/system}
 
 Name:           mp-power-meter
-Version:        0.1.4
+Version:        0.1.5
 Release:        1%{?dist}
 Summary:        RF power and SWR from a TelePost LP-100A wattmeter
 License:        GPL-3.0-or-later
@@ -71,6 +71,8 @@ make install DESTDIR=%{buildroot} PREFIX=%{_prefix} SYSCONFDIR=%{_sysconfdir} \
 %config(noreplace) %{_sysconfdir}/default/mp-power-meterd
 
 %changelog
+* Fri Dec 11 2026 Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com> - 0.1.5-1
+- Debian packaging fix only (upgrades now restart an enabled mp-power-meterd); no change to the RPM.
 * Fri Dec 11 2026 Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com> - 0.1.4-1
 - Shows the meter's Peak/Average/Tune Up setting: a PK/AVG/TUNE box in the window, the meter's own w / W / T letter under the dot in Small, and in the CLI, JSON and CSV.
 - R and X (from |Z| and phase) next to |Z| and Phase in the Full layout.
