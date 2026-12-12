@@ -8,10 +8,10 @@ import os
 import sys
 import time
 
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import QSettings, QSize, Qt, QTimer
 from PyQt6.QtGui import QAction, QActionGroup, QIcon, QKeySequence, QPalette
 from PyQt6.QtWidgets import (QApplication, QButtonGroup, QFileDialog, QGridLayout, QHBoxLayout,
-                             QLabel, QMainWindow, QMessageBox, QVBoxLayout, QWidget)
+                             QLabel, QMainWindow, QMenu, QMessageBox, QVBoxLayout, QWidget)
 
 from . import DEFAULT_TCP_PORT, __version__
 from .protocol import Reading
@@ -27,6 +27,9 @@ APP_NAME = "MP Power Meter"
 MODES = (("live", "Live", "Big read-out: live forward power (Ctrl+1)"),
          ("peak", "Peak", "Big read-out: peak forward power over the peak window (Ctrl+2)"),
          ("average", "Avg", "Big read-out: average forward power while transmitting (Ctrl+3)"))
+LAYOUTS = (("full", "&Full", "Ctrl+Shift+1"),
+           ("meter", "&Meter only", "Ctrl+Shift+2"),
+           ("small", "&Small", "Ctrl+Shift+3"))
 OK_COLOR = "#2a9d4b"          # rotor's status-bar colours
 ERR_COLOR = "#c0392b"
 
@@ -64,7 +67,9 @@ class MainWindow(QMainWindow):
         self.mode_buttons: dict[str, PillButton] = {}
         group = QButtonGroup(self)
         group.setExclusive(True)
-        row = QHBoxLayout()
+        self.top_row = QWidget()
+        row = QHBoxLayout(self.top_row)
+        row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(4)
         for key, text, tip in MODES:
             b = PillButton(text, tip, checkable=True)
@@ -93,7 +98,9 @@ class MainWindow(QMainWindow):
         self.bar_fwd = BarMeter("Forward", "W", color=FORWARD_COLOR)
         self.bar_ref = BarMeter("Reflected", "W", full=10.0, color=REFLECTED_COLOR)
         self.bar_swr = BarMeter("SWR", "", full=3.0, swr=True)
-        bars = QVBoxLayout()
+        self.bars = QWidget()
+        bars = QVBoxLayout(self.bars)
+        bars.setContentsMargins(0, 0, 0, 0)
         bars.setSpacing(6)
         for b in (self.bar_fwd, self.bar_ref, self.bar_swr):
             bars.addWidget(b)
@@ -105,7 +112,9 @@ class MainWindow(QMainWindow):
         self.r_rl = ReadoutBox("RL", sample="88.8 dB")
         self.r_z = ReadoutBox("|Z|", sample="888.8 Ω")
         self.r_phase = ReadoutBox("Phase", sample="−88.8°")
-        boxes = QGridLayout()
+        self.boxes = QWidget()
+        boxes = QGridLayout(self.boxes)
+        boxes.setContentsMargins(0, 0, 0, 0)
         boxes.setSpacing(4)
         for i, w in enumerate((self.r_peak, self.r_avg, self.r_dbm, self.r_rl, self.r_z, self.r_phase)):
             boxes.addWidget(w, i // 2, i % 2)
@@ -117,17 +126,19 @@ class MainWindow(QMainWindow):
         hud_col.addWidget(self.hud)
         hud_col.addStretch(1)
         mid.addLayout(hud_col)
-        mid.addLayout(bars, 1)
-        mid.addLayout(boxes)
+        mid.addWidget(self.bars, 1)
+        mid.addWidget(self.boxes)
 
         self.chart = StripChart(self.settings.chart_seconds)
 
-        outer = QVBoxLayout(canvas)
+        self.outer = outer = QVBoxLayout(canvas)
         outer.setContentsMargins(8, 8, 8, 8)
         outer.setSpacing(10)
-        outer.addLayout(row)
+        outer.addWidget(self.top_row)
         outer.addLayout(mid)
         outer.addWidget(self.chart, 1)
+        canvas.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        canvas.customContextMenuRequested.connect(self._context_menu)
         self.setCentralWidget(canvas)
 
         sb = self.statusBar()
@@ -162,6 +173,16 @@ class MainWindow(QMainWindow):
         a.setShortcut(QKeySequence.StandardKey.Quit)
 
         v = mb.addMenu("&View")
+        lg = QActionGroup(self)
+        self.layout_actions = {}
+        for key, label, sc in LAYOUTS:
+            a = QAction(label, self, checkable=True)
+            a.setShortcut(QKeySequence(sc))
+            a.triggered.connect(lambda _=False, k=key: self.set_layout(k))
+            lg.addAction(a)
+            v.addAction(a)
+            self.layout_actions[key] = a
+        v.addSeparator()
         g = QActionGroup(self)
         self.display_actions = {}
         for (key, _text, _tip), (label, sc) in zip(MODES, (("&Live forward power", "Ctrl+1"),
@@ -183,6 +204,65 @@ class MainWindow(QMainWindow):
         h = mb.addMenu("&Help")
         h.addAction("&About", self.about)
 
+    # ---- layouts --------------------------------------------------------------
+    def set_layout(self, key: str) -> None:
+        """Full: everything. Meter only: buttons, read-out and bars. Small: just
+        the forward / reflected / SWR values side by side."""
+        if key not in dict((k, 1) for k, *_ in LAYOUTS):
+            key = "full"
+        old = getattr(self, "_layout", None)
+        if old is not None and old != key:
+            self._remember_size(old)
+        self._layout = self.settings.layout = key
+        full, small = key == "full", key == "small"
+        self.top_row.setVisible(not small)
+        self.bars.setVisible(not small)
+        self.boxes.setVisible(full)
+        self.chart.setVisible(full)
+        self.statusBar().setVisible(not small)
+        self.hud.set_horizontal(small, scale=2.2)
+        m = 6 if small else 8
+        self.outer.setContentsMargins(m, m, m, m)
+        self.layout_actions[key].setChecked(True)
+        self.setMaximumHeight(16777215)
+        self.setMinimumSize(0, 0)
+        # Let the layouts settle before sizing the window to them.
+        QTimer.singleShot(0, lambda: self._size_for_layout(key))
+
+    def _size_for_layout(self, key: str) -> None:
+        if key != self._layout:
+            return
+        self.centralWidget().layout().activate()
+        hint = self.minimumSizeHint()
+        if key == "full":
+            default = QSize(1000, 660)
+        else:
+            # Only the width is free; the height is whatever the contents need.
+            self.setFixedHeight(hint.height())
+            self.setMaximumWidth(16777215)
+            self.setMinimumWidth(hint.width())
+            default = QSize(max(hint.width(), 820 if key == "meter" else 0), hint.height())
+        size = QSettings("mp-power-meter", "mp-power-meter").value(f"size/{key}", default)
+        if not isinstance(size, QSize):
+            size = default
+        self.resize(max(size.width(), hint.width()),
+                    hint.height() if key != "full" else max(size.height(), hint.height()))
+
+    def _remember_size(self, key: str) -> None:
+        QSettings("mp-power-meter", "mp-power-meter").setValue(f"size/{key}", self.size())
+
+    def _context_menu(self, pos) -> None:
+        menu = QMenu(self)
+        for key, *_ in LAYOUTS:
+            menu.addAction(self.layout_actions[key])
+        menu.addSeparator()
+        for key, *_ in MODES:
+            menu.addAction(self.display_actions[key])
+        menu.addSeparator()
+        menu.addAction(self.act_top)
+        menu.addAction("Setup…", self.open_setup)
+        menu.exec(self.centralWidget().mapToGlobal(pos))
+
     def _apply_settings(self) -> None:
         s = self.settings
         self.tracker.peak_seconds = s.peak_seconds
@@ -194,6 +274,8 @@ class MainWindow(QMainWindow):
         self.set_display(s.display)
         self.act_top.setChecked(s.always_on_top)
         self.setWindowTitle(s.describe())
+        if getattr(self, "_layout", None) != s.layout:
+            self.set_layout(s.layout)
 
     # ---- connection ---------------------------------------------------------
     def start(self) -> None:
@@ -385,6 +467,7 @@ class MainWindow(QMainWindow):
                           "port or through mp-power-meterd.</p>")
 
     def closeEvent(self, ev) -> None:
+        self._remember_size(self._layout)
         self.stop()
         if self.log_file:
             self.log_file.close()

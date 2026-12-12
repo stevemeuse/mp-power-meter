@@ -5,6 +5,7 @@ Maintainer: Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com>
 Build-Depends: debhelper-compat (= 13),
                dh-sequence-python3,
                python3:any,
+               python3-pyqt6 <!nocheck>,
                python3-serial <!nocheck>,
 Standards-Version: 4.6.2
 Homepage: https://github.com/stevemeuse/mp-power-meter

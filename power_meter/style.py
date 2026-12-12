@@ -171,14 +171,32 @@ class Hud(QWidget):
         super().__init__(parent)
         self.rows = [[key, label.upper(), scale, "—", OFFLINE] for key, label, scale in rows]
         self.samples = {}
+        self.horizontal = False
+        self.scale_override: float | None = None
+
+    def set_horizontal(self, on: bool, scale: float | None = None) -> None:
+        """Side by side, every row at ``scale`` (the compact Small layout)."""
+        self.horizontal = on
+        self.scale_override = scale if on else None
+        self.updateGeometry()
+        self.update()
+
+    def _scale(self, row_scale: float) -> float:
+        return self.scale_override or row_scale
+
+    def _row_width(self, key: str, label: str, scale: float) -> int:
+        fm = QFontMetrics(big_font(self.font(), self._scale(scale)))
+        return max(fm.horizontalAdvance(self.samples.get(key, "8888.8 W")),
+                   QFontMetrics(self.font()).horizontalAdvance(label))
 
     def set(self, key: str, value: str, color: QColor, label: str | None = None) -> None:
         for row in self.rows:
             if row[0] == key:
                 changed = (row[3], row[4]) != (value, color) or (label and label.upper() != row[1])
                 row[3], row[4] = value, color
-                if label:
+                if label and label.upper() != row[1]:
                     row[1] = label.upper()
+                    self.updateGeometry()
                 if changed:
                     self.update()
 
@@ -187,14 +205,20 @@ class Hud(QWidget):
         self.samples[key] = text
         self.updateGeometry()
 
+    GAP = 24       # between columns when horizontal
+
     def sizeHint(self) -> QSize:
         small = QFontMetrics(self.font())
+        if self.horizontal:
+            w = sum(self._row_width(k, lab, sc) for k, lab, sc, *_ in self.rows)
+            w += self.GAP * (len(self.rows) - 1)
+            tallest = max(QFontMetrics(big_font(self.font(), self._scale(sc))).height()
+                          for _k, _l, sc, *_ in self.rows)
+            return QSize(w + 24, small.height() + tallest + 12)
         w, h = 0, 10
         for key, label, scale, *_ in self.rows:
-            fm = QFontMetrics(big_font(self.font(), scale))
-            w = max(w, fm.horizontalAdvance(self.samples.get(key, "8888.8 W")),
-                    small.horizontalAdvance(label))
-            h += small.height() + fm.height() + 2
+            w = max(w, self._row_width(key, label, scale))
+            h += small.height() + QFontMetrics(big_font(self.font(), scale)).height() + 2
         return QSize(w + 24, h)
 
     def minimumSizeHint(self) -> QSize:
@@ -207,16 +231,18 @@ class Hud(QWidget):
                     QPen(Qt.PenStyle.NoPen))
         small = QFont(self.font())
         fm_s = QFontMetrics(small)
-        y = 6
-        for _key, label, scale, value, color in self.rows:
-            big = big_font(self.font(), scale)
+        x, y = 12, 6
+        for key, label, scale, value, color in self.rows:
+            big = big_font(self.font(), self._scale(scale))
             fm_b = QFontMetrics(big)
             p.setFont(small)
             p.setPen(DIM_TEXT)
-            p.drawText(12, y + fm_s.ascent(), label)
-            y += fm_s.height()
+            p.drawText(x, y + fm_s.ascent(), label)
             p.setFont(big)
             p.setPen(color)
-            p.drawText(12, y + fm_b.ascent(), value)
-            y += fm_b.height() + 2
+            p.drawText(x, y + fm_s.height() + fm_b.ascent(), value)
+            if self.horizontal:
+                x += self._row_width(key, label, scale) + self.GAP
+            else:
+                y += fm_s.height() + fm_b.height() + 2
         p.end()

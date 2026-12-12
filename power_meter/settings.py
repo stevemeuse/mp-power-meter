@@ -21,6 +21,7 @@ class Settings:
     net_host: str = "localhost"
     net_port: int = DEFAULT_TCP_PORT
     display: str = "live"                # big readout: "live" | "peak" | "average"
+    layout: str = "full"                 # window layout: "full" | "meter" | "small"
     peak_seconds: float = 2.0
     average_seconds: float = 5.0
     full_scale_w: int = 0                # 0 = auto

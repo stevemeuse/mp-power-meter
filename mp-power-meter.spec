@@ -2,7 +2,7 @@
 %{!?_unitdir:%global _unitdir %{_prefix}/lib/systemd/system}
 
 Name:           mp-power-meter
-Version:        0.1.1
+Version:        0.1.2
 Release:        1%{?dist}
 Summary:        RF power and SWR from a TelePost LP-100A wattmeter
 License:        GPL-3.0-or-later
@@ -71,6 +71,9 @@ make install DESTDIR=%{buildroot} PREFIX=%{_prefix} SYSCONFDIR=%{_sysconfdir} \
 %config(noreplace) %{_sysconfdir}/default/mp-power-meterd
 
 %changelog
+* Fri Dec 11 2026 Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com> - 0.1.2-1
+- View menu layouts: Full (everything), Meter only (read-out and bar meters, no chart or detail boxes) and Small (a compact strip of forward power, reflected power and SWR). Ctrl+Shift+1/2/3, or right-click the window.
+- Each layout remembers its own window size, and the last layout is restored at start-up.
 * Fri Dec 11 2026 Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com> - 0.1.1-1
 - New look matching MP Rotor Control: dark canvas, translucent rounded panels, big orange/cyan read-outs, pill buttons and preset-style read-out boxes.
 - Live / Peak / Avg buttons choose the big forward-power read-out; Clear and Rec buttons beside them (Rec turns red while recording to CSV).

@@ -1,3 +1,11 @@
+mp-power-meter (0.1.2) unstable; urgency=medium
+
+  * View menu layouts: Full, Meter only (read-out and bars) and Small
+    (forward, reflected and SWR only). Ctrl+Shift+1/2/3 or right-click.
+  * Each layout remembers its window size; the last layout is restored.
+
+ -- Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com>  Fri, 11 Dec 2026 20:10:00 -0500
+
 mp-power-meter (0.1.1) unstable; urgency=medium
 
   * New look matching MP Rotor Control: dark canvas, translucent rounded

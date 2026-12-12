@@ -7,6 +7,9 @@ Software for the **TelePost LP-100A** digital vector RF wattmeter on Linux:
 - **`mp-power-meter`**: a Qt6 window showing forward and reflected power,
   SWR, peak and average power, return loss, |Z| and phase, with a strip chart
   and CSV recording.
+  View ▸ Full / Meter only / Small switches between the whole window, just the
+  read-out and bars, or a compact strip of forward, reflected and SWR values
+  (also on the right-click menu; each layout remembers its own size).
 - **`mp-power-meter-cli`**: the same readings in a terminal or script.
 
 ![MP Power Meter main window](images/main-window.png)
