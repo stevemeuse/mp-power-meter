@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=MP Power Meter
+GenericName=RF Power Meter
+Comment=Forward and reflected power and SWR from a TelePost LP-100A wattmeter
+Exec=mp-power-meter
+Icon=mp-power-meter
+Terminal=false
+Categories=Network;HamRadio;
+Keywords=ham;amateur;radio;wattmeter;power;swr;lp-100a;telepost;
+StartupWMClass=mp-power-meter

@@ -1,0 +1,56 @@
+.TH MP-POWER-METER 1 "December 2026" "mp-power-meter 0.1.0" "User Commands"
+.SH NAME
+mp-power-meter, mp-power-meter-cli \- read a TelePost LP-100A RF wattmeter
+.SH SYNOPSIS
+.B mp-power-meter
+.br
+.B mp-power-meter-cli
+[\fB\-s\fR \fIDEVICE\fR | \fB\-H\fR \fIHOST\fR[:\fIPORT\fR]] [\fIoptions\fR]
+[\fBread\fR | \fBwatch\fR | \fBlog\fR \fIFILE\fR]
+.SH DESCRIPTION
+.B mp-power-meter
+shows forward and reflected power, SWR, peak and average power and a strip
+chart from an LP-100A, and can record readings to a CSV file
+(Meter \(-> Record to CSV). Choose how to reach the meter in Meter \(-> Setup.
+.PP
+.B mp-power-meter-cli
+does the same from a terminal or script. By default both connect to
+.BR mp-power-meterd (8)
+on localhost. If you choose the serial port directly while the daemon owns it,
+they say so and offer to connect through the daemon instead.
+.SH CLI OPTIONS
+.TP
+.BR \-s ", " \-\-serial " " \fIDEVICE\fR
+Talk to the meter directly on this serial port.
+.TP
+.BR \-H ", " \-\-host " " \fIHOST\fR[:\fIPORT\fR]
+Connect to mp-power-meterd (default localhost:4534).
+.TP
+.BR \-b ", " \-\-baud " " \fIRATE\fR
+Serial speed for direct mode (default 115200).
+.TP
+.BR \-i ", " \-\-interval " " \fISECONDS\fR
+Poll interval in direct mode (default 0.1).
+.TP
+.BR \-t ", " \-\-timeout " " \fISECONDS\fR
+How long to wait for a reading (default 2).
+.SH CLI COMMANDS
+.TP
+.B read
+Print one reading (the default). \fB\-\-json\fR or \fB\-\-raw\fR change the format.
+.TP
+.B watch
+Show readings continuously; \fB\-\-json\fR gives one JSON object per line.
+\fB\-\-peak\fR and \fB\-\-average\fR set the peak-hold and average windows in seconds.
+.TP
+.BI log " FILE"
+Append readings to a CSV file (\fB\-\fR for standard output).
+\fB\-\-every\fR \fIS\fR writes at most one row every \fIS\fR seconds;
+\fB\-\-tx\-only\fR logs only while there is forward power.
+.SH NOTES
+The LP-100A holds its displayed forward power for about 1.5 s after the carrier
+drops, but reports SWR 1.00 at once. During that hold these programs keep
+showing the last live SWR and mark the reading as held (HOLD in the window,
+\fIholding\fR=1 in CSV).
+.SH SEE ALSO
+.BR mp-power-meterd (8)

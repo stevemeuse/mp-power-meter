@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+/dist/
+debian/.debhelper/
+debian/debhelper-build-stamp
+debian/files
+debian/*.substvars
+debian/*.debhelper.log
+debian/*.postrm.debhelper
+debian/*.postinst.debhelper
+debian/*.prerm.debhelper
+debian/mp-power-meter/

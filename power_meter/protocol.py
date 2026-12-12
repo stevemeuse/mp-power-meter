@@ -1,0 +1,154 @@
+"""The LP-100A serial protocol, as observed on real hardware (firmware in use 2026-12).
+
+The host sends the single byte ``P``; the meter answers with a fixed-length
+43-byte record and **no line terminator**, for example::
+
+    ;0016.21,061.2,002.9,1,N1JFU ,1,1,42.1,1.23
+
+Fields after the leading ``;`` (comma separated):
+
+    0  forward power, W      (the meter's displayed value; it holds the peak
+                              for ~1.5 s after the carrier drops)
+    1  |Z|, ohms             (meaningless with no RF)
+    2  phase, degrees        (meaningless with no RF)
+    3  unknown, always 1 so far (alarm set-point index?)
+    4  callsign, space padded to 6
+    5  unknown: 2 at idle / low power, 1 above ~15 W (auto power range?)
+    6  unknown, always 1 so far (meter mode?)
+    7  power, dBm
+    8  SWR                   (drops to 1.00 as soon as RF stops, even while
+                              field 0 is still holding)
+
+Fields 3, 5 and 6 are kept raw until they are identified.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+
+POLL = b"P"
+START = b";"
+RECORD_LEN = 43
+NUM_FIELDS = 9
+
+
+class ParseError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Reading:
+    forward_w: float
+    z_ohms: float
+    phase_deg: float
+    dbm: float
+    swr: float
+    callsign: str
+    field3: str
+    field5: str
+    field6: str
+    raw: bytes = field(repr=False, compare=False, default=b"")
+
+    @property
+    def gamma(self) -> float:
+        """Magnitude of the reflection coefficient, from SWR."""
+        if self.swr <= 1.0:
+            return 0.0
+        return (self.swr - 1.0) / (self.swr + 1.0)
+
+    @property
+    def reflected_w(self) -> float:
+        return self.forward_w * self.gamma ** 2
+
+    @property
+    def return_loss_db(self) -> float | None:
+        """Return loss in dB, or None for a perfect match (infinite)."""
+        g = self.gamma
+        return None if g <= 0.0 else -20.0 * math.log10(g)
+
+    def as_dict(self) -> dict:
+        return {
+            "forward_w": self.forward_w,
+            "reflected_w": round(self.reflected_w, 3),
+            "swr": self.swr,
+            "dbm": self.dbm,
+            "z_ohms": self.z_ohms,
+            "phase_deg": self.phase_deg,
+            "return_loss_db": None if self.return_loss_db is None else round(self.return_loss_db, 2),
+            "callsign": self.callsign,
+            "field3": self.field3,
+            "field5": self.field5,
+            "field6": self.field6,
+        }
+
+
+def parse(record: bytes | str) -> Reading:
+    """Parse one record (with or without the leading ';')."""
+    raw = record.encode("ascii", "replace") if isinstance(record, str) else bytes(record)
+    try:
+        text = raw.decode("ascii")
+    except UnicodeDecodeError as e:
+        raise ParseError(f"non-ASCII reply: {raw!r}") from e
+    text = text.strip("\r\n")
+    if text.startswith(";"):
+        text = text[1:]
+    parts = text.split(",")
+    if len(parts) < NUM_FIELDS:
+        raise ParseError(f"expected {NUM_FIELDS} fields, got {len(parts)}: {raw!r}")
+    try:
+        return Reading(
+            forward_w=float(parts[0]),
+            z_ohms=float(parts[1]),
+            phase_deg=float(parts[2]),
+            field3=parts[3].strip(),
+            callsign=parts[4].strip(),
+            field5=parts[5].strip(),
+            field6=parts[6].strip(),
+            dbm=float(parts[7]),
+            swr=float(parts[8]),
+            raw=raw,
+        )
+    except ValueError as e:
+        raise ParseError(f"bad number in reply {raw!r}: {e}") from e
+
+
+class Framer:
+    """Split a byte stream into records.
+
+    Records start with ';' and carry no terminator, so a record ends where the
+    next ';' begins, or once RECORD_LEN bytes have arrived. Stray bytes before
+    the first ';' are dropped.
+    """
+
+    def __init__(self) -> None:
+        self._buf = bytearray()
+
+    def feed(self, data: bytes) -> list[bytes]:
+        self._buf += data
+        out: list[bytes] = []
+        while True:
+            start = self._buf.find(START)
+            if start < 0:
+                self._buf.clear()
+                break
+            if start:
+                del self._buf[:start]
+            nxt = self._buf.find(START, 1)
+            if 0 < nxt < RECORD_LEN:
+                # A short record followed by a new one: emit what we have.
+                out.append(bytes(self._buf[:nxt]))
+                del self._buf[:nxt]
+                continue
+            if len(self._buf) >= RECORD_LEN:
+                out.append(bytes(self._buf[:RECORD_LEN]))
+                del self._buf[:RECORD_LEN]
+                continue
+            break
+        return out
+
+    def flush(self) -> bytes:
+        """Return and clear any partial record (e.g. after a read timeout)."""
+        rest = bytes(self._buf)
+        self._buf.clear()
+        return rest

@@ -1,0 +1,10 @@
+# Settings for mp-power-meterd (read by its systemd service).
+# After editing:  sudo systemctl restart mp-power-meterd
+
+# The LP-100A's serial port. A /dev/serial/by-id/... path survives reboots and
+# re-plugging; list them with:  ls -l /dev/serial/by-id/
+MP_POWER_METER_DEVICE=
+
+# Extra options, e.g. "--port 4534 --interval 0.1 --listen 0.0.0.0"
+# (see: man mp-power-meterd)
+MP_POWER_METER_ARGS=

@@ -1,0 +1,137 @@
+# Builds and checks the .deb and .rpm on every push to main and every pull request.
+# Pushing a tag such as v0.2.0 also publishes a GitHub Release with both packages attached.
+name: Build packages
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  versions:
+    name: Check version numbers agree
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: check
+        run: |
+          app=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' power_meter/__init__.py)
+          spec=$(sed -n 's/^Version: *//p' mp-power-meter.spec)
+          deb=$(head -1 debian/changelog | sed -n 's/^[^(]*(\([^)-]*\).*/\1/p')
+          meta=$(grep -m1 -o '<release version="[^"]*"' data/mp-power-meter.metainfo.xml | cut -d'"' -f2)
+          man1=$(head -1 data/mp-power-meter.1 | grep -o 'mp-power-meter [0-9.]*' | cut -d' ' -f2)
+          man8=$(head -1 data/mp-power-meterd.8 | grep -o 'mp-power-meter [0-9.]*' | cut -d' ' -f2)
+          echo "app=$app spec=$spec debian=$deb metainfo=$meta man1=$man1 man8=$man8"
+          for v in "$spec" "$deb" "$meta" "$man1" "$man8"; do
+            [ "$v" = "$app" ] || { echo "::error::Version numbers disagree"; exit 1; }
+          done
+          if [ "${GITHUB_REF_TYPE}" = tag ] && [ "${GITHUB_REF_NAME}" != "v$app" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match version $app"; exit 1
+          fi
+          echo "version=$app" >> "$GITHUB_OUTPUT"
+
+  deb:
+    name: Debian/Ubuntu package
+    needs: versions
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential debhelper dh-python python3-all python3-pyqt6 \
+            python3-serial lintian appstream desktop-file-utils
+      - name: Validate desktop file and AppStream metadata
+        run: |
+          desktop-file-validate data/mp-power-meter.desktop
+          appstreamcli validate --no-net --pedantic data/mp-power-meter.metainfo.xml || true
+      - name: Build (runs the test suite too)
+        run: dpkg-buildpackage -us -uc -b
+      - name: Lintian
+        run: lintian --fail-on error ../*.deb
+      - name: Install the package and run it
+        run: |
+          sudo apt-get install -y ../mp-power-meter_*_all.deb
+          mp-power-meter --version
+          mp-power-meterd --version
+          mp-power-meter-cli --version
+          systemctl cat mp-power-meterd.service
+          QT_QPA_PLATFORM=offscreen python3 -I -c \
+            "import sys; sys.path.insert(0, '/usr/share/mp-power-meter'); import power_meter.app; print('app imports OK')"
+      - name: Collect
+        run: mkdir out && mv ../*.deb out/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deb
+          path: out/*.deb
+
+  rpm:
+    name: Fedora package
+    needs: versions
+    runs-on: ubuntu-24.04
+    container: fedora:latest
+    steps:
+      - name: Install build tools
+        run: dnf install -y rpm-build rpmlint make python3 tar gzip findutils systemd-rpm-macros
+      - uses: actions/checkout@v7
+      - name: Build
+        run: make rpm
+      - name: Collect
+        run: mkdir out && cp ~/rpmbuild/RPMS/noarch/*.rpm out/
+      - name: rpmlint
+        run: rpmlint out/*.rpm || true
+      - name: Install the package and run it
+        run: |
+          dnf install -y out/*.rpm
+          mp-power-meter --version
+          mp-power-meterd --version
+          mp-power-meter-cli --version
+          QT_QPA_PLATFORM=offscreen python3 -I -c \
+            "import sys; sys.path.insert(0, '/usr/share/mp-power-meter'); import power_meter.app; print('app imports OK')"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rpm
+          path: out/*.rpm
+
+  release:
+    name: Publish GitHub Release
+    if: github.ref_type == 'tag'
+    needs: [versions, deb, rpm]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          merge-multiple: true
+      - name: Write release notes from the changelog
+        run: |
+          # Bullets of the newest RPM %changelog entry.
+          awk '/^%changelog/{c=1;next} c&&/^\*/{n++} n==1&&/^- /{print} n>1{exit}' \
+            mp-power-meter.spec > notes.md
+          cat >> notes.md <<'EOF'
+
+          ### Install
+          * **Debian, Ubuntu, Mint, Raspberry Pi OS:** download the `.deb`, then
+            `sudo apt install ./mp-power-meter_*_all.deb`
+          * **Fedora and other RPM distributions:** download the `.rpm`, then
+            `sudo dnf install ./mp-power-meter-*.noarch.rpm`
+          EOF
+          cat notes.md
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" out/* \
+            --title "MP Power Meter ${{ needs.versions.outputs.version }}" \
+            --notes-file notes.md

@@ -1,0 +1,82 @@
+# MP Power Meter
+
+Software for the **TelePost LP-100A** digital vector RF wattmeter on Linux:
+
+- **`mp-power-meterd`**: a daemon that owns the meter's serial port, polls it,
+  and shares it with any number of clients over TCP (port 4534).
+- **`mp-power-meter`**: a Qt6 window showing forward and reflected power,
+  SWR, peak and average power, return loss, |Z| and phase, with a strip chart
+  and CSV recording.
+- **`mp-power-meter-cli`**: the same readings in a terminal or script.
+
+The window and the CLI can talk to the meter **directly** on its serial port,
+or **through the daemon**. If you pick the serial port while the daemon owns
+it, they tell you and offer to connect through the daemon instead.
+
+## Quick start
+
+```sh
+# Run the daemon by hand (Ctrl+C to stop)
+mp-power-meterd -d /dev/serial/by-id/usb-...-port0
+
+# Elsewhere on the LAN
+mp-power-meter-cli -H shack-pc watch
+mp-power-meter-cli -H shack-pc log power.csv --tx-only
+mp-power-meter                 # then Meter > Setup to pick the daemon's host
+```
+
+### Running the daemon as a service
+
+The package installs a systemd service but leaves it off:
+
+```sh
+sudoedit /etc/default/mp-power-meterd    # set MP_POWER_METER_DEVICE
+sudo systemctl enable --now mp-power-meterd
+journalctl -u mp-power-meterd -f
+```
+
+It runs as an unprivileged dynamic user in the `dialout` group.
+
+## The network protocol
+
+The daemon passes the meter's own protocol through unchanged. Each poll
+produces one 43-byte record starting with `;` and **no line terminator**:
+
+```
+;0016.21,061.2,002.9,1,N1JFU ,1,1,42.1,1.23
+```
+
+| # | Field | Notes |
+|---|---|---|
+| 0 | Forward power, W | The meter holds its displayed peak for ~1.5 s after the carrier drops |
+| 1 | \|Z\|, Ω | Meaningless with no RF |
+| 2 | Phase, ° | Meaningless with no RF |
+| 3 | Unknown | Always `1` so far |
+| 4 | Callsign | Padded to 6 characters |
+| 5 | Unknown | `2` at idle and low power, `1` above ~15 W (auto power range?) |
+| 6 | Unknown | Always `1` so far |
+| 7 | Power, dBm | |
+| 8 | SWR | Drops to 1.00 as soon as RF stops, even while field 0 is still holding |
+
+Anything a client sends is passed to the meter between polls, except chunks
+made only of `P` (poll) bytes, which are dropped because the daemon already
+polls about 10 times a second. Try it with `nc shack-pc 4534`.
+
+There's no authentication, so keep the port on a trusted LAN (or use
+`--listen 127.0.0.1`).
+
+## Building
+
+```sh
+make test          # unit + end-to-end tests (fake meter on a pseudo-terminal)
+make deb           # ../mp-power-meter_X.Y.Z_all.deb
+make rpm           # ~/rpmbuild/RPMS/noarch/
+python3 -m tests.fake_meter    # a pretend LP-100A to try things without hardware
+```
+
+Requires Python 3.10+, PyQt6 and pyserial.
+
+## To do
+
+- Identify fields 3, 5 and 6 (capture while pressing the meter's buttons).
+- Meter control (mode, range, alarm) once the LP-100A's commands are known.

@@ -1,0 +1,25 @@
+[Unit]
+Description=MP Power Meter daemon (shares an LP-100A wattmeter over TCP)
+Documentation=man:mp-power-meterd(8)
+After=network.target
+
+[Service]
+Type=simple
+EnvironmentFile=-/etc/default/mp-power-meterd
+ExecStart=/usr/bin/mp-power-meterd $MP_POWER_METER_ARGS
+Restart=on-failure
+RestartSec=5
+DynamicUser=yes
+SupplementaryGroups=dialout
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

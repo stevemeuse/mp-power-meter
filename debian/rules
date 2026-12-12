@@ -1,0 +1,16 @@
+#!/usr/bin/make -f
+# The application is a private Python module set in /usr/share/mp-power-meter.
+
+%:
+	dh $@
+
+override_dh_auto_install:
+	$(MAKE) install DESTDIR=$(CURDIR)/debian/mp-power-meter PREFIX=/usr PYTHON=/usr/bin/python3 \
+	        UNITDIR=/usr/lib/systemd/system
+
+override_dh_python3:
+	dh_python3 /usr/share/mp-power-meter
+
+# Installed but not enabled: the user sets the serial device first.
+override_dh_installsystemd:
+	dh_installsystemd --no-enable --no-start mp-power-meterd.service

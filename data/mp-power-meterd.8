@@ -1,0 +1,52 @@
+.TH MP-POWER-METERD 8 "December 2026" "mp-power-meter 0.1.0" "System Administration"
+.SH NAME
+mp-power-meterd \- share a TelePost LP-100A wattmeter over TCP
+.SH SYNOPSIS
+.B mp-power-meterd
+\fB\-d\fR \fIDEVICE\fR [\fB\-p\fR \fIPORT\fR] [\fB\-l\fR \fIADDRESS\fR] [\fB\-i\fR \fISECONDS\fR] [\fB\-b\fR \fIBAUD\fR] [\fB\-v\fR]
+.SH DESCRIPTION
+.B mp-power-meterd
+opens the meter's serial port exclusively and polls it. Every byte the meter
+sends is relayed unchanged to every connected TCP client, so clients receive
+the raw LP-100A protocol: a stream of 43-byte records beginning with ';', one
+per poll, with no line terminator.
+.PP
+Bytes a client sends are passed to the meter between polls. A chunk made only
+of 'P' (poll) bytes is dropped, because the daemon is already polling.
+.PP
+If the serial port is missing or the meter stops answering, the daemon keeps
+running and retries; clients stay connected and data resumes when the meter
+returns.
+.SH OPTIONS
+.TP
+.BR \-d ", " \-\-device " " \fIDEVICE\fR
+The meter's serial port (or set MP_POWER_METER_DEVICE).
+.TP
+.BR \-p ", " \-\-port " " \fIPORT\fR
+TCP port to listen on (default 4534).
+.TP
+.BR \-l ", " \-\-listen " " \fIADDRESS\fR
+Address to listen on (default: all interfaces). There is no authentication;
+use 127.0.0.1 or a firewall if the network is not trusted.
+.TP
+.BR \-i ", " \-\-interval " " \fISECONDS\fR
+Time between polls (default 0.1).
+.TP
+.BR \-b ", " \-\-baud " " \fIRATE\fR
+Serial speed (default 115200).
+.TP
+.BR \-v ", " \-\-verbose
+Log client commands as well.
+.SH FILES
+.TP
+.I /etc/default/mp-power-meterd
+Device and options for the systemd service. The service is installed but not
+enabled; after setting the device run
+.BR "systemctl enable \-\-now mp-power-meterd" .
+.SH EXAMPLES
+.nf
+nc localhost 4534 | head -c 430     # ten raw records
+mp-power-meter-cli watch            # live readings through the daemon
+.fi
+.SH SEE ALSO
+.BR mp-power-meter (1)

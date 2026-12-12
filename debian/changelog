@@ -1,0 +1,7 @@
+mp-power-meter (0.1.0) unstable; urgency=medium
+
+  * First release: mp-power-meterd shares an LP-100A over TCP (raw protocol
+    passthrough, daemon-side polling); Qt6 window and command-line client
+    reading the meter directly or through the daemon; CSV logging.
+
+ -- Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com>  Fri, 11 Dec 2026 19:30:00 -0500

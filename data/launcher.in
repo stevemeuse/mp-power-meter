@@ -1,0 +1,7 @@
+#!@PYTHON@ -I
+# MP Power Meter launcher (installed by 'make install').
+import runpy
+import sys
+
+sys.path.insert(0, "@APPDIR@")
+runpy.run_module("@MODULE@", run_name="__main__", alter_sys=True)

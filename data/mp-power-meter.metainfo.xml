@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.stevemeuse.mp-power-meter</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>MP Power Meter</name>
+  <summary>Forward and reflected power and SWR from a TelePost LP-100A</summary>
+  <description>
+    <p>
+      MP Power Meter reads a TelePost LP-100A digital vector wattmeter and shows
+      forward and reflected power, SWR, peak and average power and a strip chart,
+      and can record readings to a CSV file.
+    </p>
+    <p>
+      It talks to the meter directly on its serial port, or through
+      mp-power-meterd, a small daemon that shares one meter with any number of
+      clients on the network.
+    </p>
+  </description>
+  <launchable type="desktop-id">mp-power-meter.desktop</launchable>
+  <url type="homepage">https://github.com/stevemeuse/mp-power-meter</url>
+  <developer id="io.github.stevemeuse">
+    <name>Steve Meuse (N1JFU)</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-11"/>
+  </releases>
+</component>
