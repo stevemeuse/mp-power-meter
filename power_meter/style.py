@@ -176,6 +176,7 @@ class Hud(QWidget):
         self.dim = False                       # grey every value (no live data)
         self.show_dot = False                  # connection dot (Small layout)
         self.dot_color: QColor = OFFLINE
+        self.mode_letter = ""                  # meter mode under the dot (Small layout)
 
     DOT = 10       # diameter of the connection dot
     DOT_ROOM = 22  # space kept for it on the right
@@ -192,6 +193,12 @@ class Hud(QWidget):
         self.dot_color = color
         self.setToolTip(tooltip)
         self.update()
+
+    def set_mode_letter(self, letter: str) -> None:
+        """The meter's Peak/Average/Tune Up letter (w / W / T), under the connection dot."""
+        if letter != self.mode_letter:
+            self.mode_letter = letter
+            self.update()
 
     def set_show_dot(self, on: bool) -> None:
         if on != self.show_dot:
@@ -281,4 +288,14 @@ class Hud(QWidget):
             p.drawEllipse(QRectF(cx - 3, cy - d / 2 - 3, d + 6, d + 6))
             p.setBrush(self.dot_color)
             p.drawEllipse(QRectF(cx, cy - d / 2, d, d))
+            if self.mode_letter:
+                f = QFont(self.font())
+                f.setBold(True)
+                f.setPointSizeF(f.pointSizeF() * 1.25)
+                p.setFont(f)
+                p.setPen(OFFLINE if self.dim else TEXT_COLOR)
+                top = cy + d / 2 + 4
+                p.drawText(QRectF(cx + d / 2 - 15, top, 30, self.height() - top - 4),
+                           Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter,
+                           self.mode_letter)
         p.end()

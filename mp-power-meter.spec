@@ -2,7 +2,7 @@
 %{!?_unitdir:%global _unitdir %{_prefix}/lib/systemd/system}
 
 Name:           mp-power-meter
-Version:        0.1.3
+Version:        0.1.4
 Release:        1%{?dist}
 Summary:        RF power and SWR from a TelePost LP-100A wattmeter
 License:        GPL-3.0-or-later
@@ -71,6 +71,11 @@ make install DESTDIR=%{buildroot} PREFIX=%{_prefix} SYSCONFDIR=%{_sysconfdir} \
 %config(noreplace) %{_sysconfdir}/default/mp-power-meterd
 
 %changelog
+* Fri Dec 11 2026 Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com> - 0.1.4-1
+- Shows the meter's Peak/Average/Tune Up setting: a PK/AVG/TUNE box in the window, the meter's own w / W / T letter under the dot in Small, and in the CLI, JSON and CSV.
+- R and X (from |Z| and phase) next to |Z| and Phase in the Full layout.
+- Works with the meter's Z / R / PH / X screen, where the meter freezes its power readings: transmitting shows N/A for forward and reflected power, with SWR and impedance live, and no longer looks like a stuck hold.
+- Shows 0 W as soon as you unkey, not ~2 s later when the meter's own hold ends.
 * Fri Dec 11 2026 Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com> - 0.1.3-1
 - Picks up where you left off, like MP Rotor Control: window position and size (and maximized), recent strip-chart and peak/average data, and CSV recording if it was on at quit.
 - Small layout: when the meter or the connection goes away, the last forward, reflected and SWR values stay but turn grey, and a dot shows the state (green live, amber no data from the meter, red not connected); hover it for the reason.

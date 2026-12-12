@@ -1,4 +1,4 @@
-.TH MP-POWER-METER 1 "December 2026" "mp-power-meter 0.1.3" "User Commands"
+.TH MP-POWER-METER 1 "December 2026" "mp-power-meter 0.1.4" "User Commands"
 .SH NAME
 mp-power-meter, mp-power-meter-cli \- read a TelePost LP-100A RF wattmeter
 .SH SYNOPSIS
@@ -9,8 +9,9 @@ mp-power-meter, mp-power-meter-cli \- read a TelePost LP-100A RF wattmeter
 [\fBread\fR | \fBwatch\fR | \fBlog\fR \fIFILE\fR]
 .SH DESCRIPTION
 .B mp-power-meter
-shows forward and reflected power, SWR, peak and average power and a strip
-chart from an LP-100A, and can record readings to a CSV file
+shows forward and reflected power, SWR, peak and average power, return
+loss, |Z|, phase, R and X, the meter's Peak/Average/Tune Up setting and a
+strip chart from an LP-100A, and can record readings to a CSV file
 (Main \(-> Record to CSV, or the Rec button). Choose how to reach the meter in Main \(-> Setup.
 View \(-> Full, Meter only and Small (Ctrl+Shift+1, 2, 3, or the right-click menu)
 show the whole window, just the read-out and bar meters, or a compact strip
@@ -49,11 +50,16 @@ Show readings continuously; \fB\-\-json\fR gives one JSON object per line.
 .BI log " FILE"
 Append readings to a CSV file (\fB\-\fR for standard output).
 \fB\-\-every\fR \fIS\fR writes at most one row every \fIS\fR seconds;
-\fB\-\-tx\-only\fR logs only while there is forward power.
+\fB\-\-tx\-only\fR logs only while transmitting.
 .SH NOTES
-The LP-100A holds its displayed forward power for about 1.5 s after the carrier
-drops, but reports SWR 1.00 at once. During that hold these programs keep
-showing the last live SWR and mark the reading as held (HOLD in the window,
-\fIholding\fR=1 in CSV).
+These programs tell whether you are transmitting from the carrier (SWR above
+1.00, or a phase near 0\(de with a perfect match), not from the power reading.
+The LP-100A keeps sending its last forward power for about 1.8 s after the
+carrier drops; they show 0 W at once and mark those readings
+\fIholding\fR=1 in CSV.
+.PP
+On the meter's Z / R / PH / X screen the LP-100A freezes its power and dBm
+readings. Transmitting there shows N/A for forward and reflected power (and
+"Zscr" in \fBwatch\fR), with SWR, |Z|, phase, R and X still live.
 .SH SEE ALSO
 .BR mp-power-meterd (8)

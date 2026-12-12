@@ -9,6 +9,28 @@ TX_10W = b";0010.07,061.1,002.9,1,N1JFU ,2,1,40.0,1.23"
 TX_16W = b";0016.21,046.8,073.0,1,N1JFU ,1,1,42.1,1.00"
 
 
+# Captured 2026-12-11 while cycling the meter's Peak/Average/Tune Up button (field 6).
+MODE_W_LOWER = b";0000.00,046.8,074.7,1,N1JFU ,2,0,-7.8,1.00"
+MODE_W_UPPER = b";0000.00,046.7,074.6,1,N1JFU ,2,1,00.4,1.00"
+MODE_T = b";0000.00,046.8,074.7,1,N1JFU ,2,2,00.4,1.00"
+
+
+class ModeTests(unittest.TestCase):
+    def test_modes(self):
+        for rec, code, letter, name, label in ((MODE_W_LOWER, "0", "w", "Average", "Average (w)"),
+                                               (MODE_W_UPPER, "1", "W", "Peak", "Peak (W)"),
+                                               (MODE_T, "2", "T", "Tune Up", "Tune Up (T)")):
+            r = parse(rec)
+            self.assertEqual(len(rec), RECORD_LEN)
+            self.assertEqual((r.mode, r.mode_letter, r.mode_name, r.mode_label),
+                             (code, letter, name, label))
+            self.assertEqual(r.as_dict()["peak_avg_tune"], name)
+
+    def test_unknown_mode(self):
+        r = parse(MODE_T.replace(b",2,2,", b",2,7,"))
+        self.assertEqual((r.mode_letter, r.mode_name, r.mode_label), ("?", "Mode 7", "Mode 7"))
+
+
 class ParseTests(unittest.TestCase):
     def test_record_length(self):
         for rec in (IDLE, TX_10W, TX_16W):
@@ -33,6 +55,10 @@ class ParseTests(unittest.TestCase):
         gamma = 0.23 / 2.23
         self.assertAlmostEqual(r.reflected_w, 10.07 * gamma ** 2)
         self.assertAlmostEqual(r.return_loss_db, -20 * math.log10(gamma))
+        # R and X from |Z| and phase
+        self.assertAlmostEqual(r.r_ohms, 61.1 * math.cos(math.radians(2.9)))
+        self.assertAlmostEqual(r.x_ohms, 61.1 * math.sin(math.radians(2.9)))
+        self.assertAlmostEqual(math.hypot(r.r_ohms, r.x_ohms), r.z_ohms)
         # dBm agrees with the watts field
         self.assertAlmostEqual(10 * math.log10(r.forward_w * 1000), r.dbm, delta=0.05)
 

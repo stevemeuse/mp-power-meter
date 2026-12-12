@@ -95,6 +95,9 @@ class MainWindow(QMainWindow):
         self.rec_button.clicked.connect(lambda on: self.act_log.setChecked(on))
         row.addWidget(self.rec_button)
         row.addStretch(1)
+        self.mode_box = ReadoutBox("Pk/Avg/Tune", sample="Tune Up")
+        self.mode_box.setToolTip("The meter's Peak/Average/Tune Up button: w = Average, W = Peak, T = Tune Up")
+        row.addWidget(self.mode_box)
         self.title_box = ReadoutBox("LP-100A", sample="WWWWWW")
         self.title_box.setToolTip("Callsign set in the meter")
         row.addWidget(self.title_box)
@@ -121,13 +124,18 @@ class MainWindow(QMainWindow):
         self.r_rl = ReadoutBox("RL", sample="88.8 dB")
         self.r_z = ReadoutBox("|Z|", sample="888.8 Ω")
         self.r_phase = ReadoutBox("Phase", sample="−88.8°")
+        self.r_r = ReadoutBox("R", sample="888.8 Ω")
+        self.r_r.setToolTip("Resistance: |Z| × cos(phase)")
+        self.r_x = ReadoutBox("X", sample="−888.8 Ω")
+        self.r_x.setToolTip("Reactance: |Z| × sin(phase); + inductive, − capacitive")
         self.boxes = QWidget()
         boxes = QGridLayout(self.boxes)
         boxes.setContentsMargins(0, 0, 0, 0)
         boxes.setSpacing(4)
-        for i, w in enumerate((self.r_peak, self.r_avg, self.r_dbm, self.r_rl, self.r_z, self.r_phase)):
+        for i, w in enumerate((self.r_peak, self.r_avg, self.r_dbm, self.r_rl, self.r_z, self.r_phase,
+                               self.r_r, self.r_x)):
             boxes.addWidget(w, i // 2, i % 2)
-        boxes.setRowStretch(3, 1)
+        boxes.setRowStretch(4, 1)
 
         mid = QHBoxLayout()
         mid.setSpacing(10)
@@ -421,40 +429,46 @@ class MainWindow(QMainWindow):
         self._rx_times.append(now)
         self._rx_times = [t for t in self._rx_times if now - t <= 2.0]
 
-        self.chart.add(r.forward_w, m.reflected_w, now)
+        self.chart.add(m.forward_w, m.reflected_w, now)
         full = self.settings.full_scale_w or auto_scale(max(self.chart.peak(), m.peak_w))
         self.chart.full = full
         self.bar_fwd.set_full(full)
         self.bar_ref.set_full(max(full / 10, 1))
 
-        on = r.forward_w > 0
-        big = {"live": r.forward_w, "peak": m.peak_w, "average": m.average_w}[self.settings.display]
+        zs = m.z_screen                 # transmitting with the meter on its Z screen: no power figures
+        on = m.forward_w > 0 or m.transmitting
+        big = {"live": m.forward_w, "peak": m.peak_w, "average": m.average_w}[self.settings.display]
         self.hud.set_dim(False)
         if self._link != "ok":
             self._set_link("ok", f"Connected: {self.settings.describe()}")
-        self.hud.set("fwd", fmt_watts(big), FORWARD_COLOR)
-        self.hud.set("ref", fmt_watts(m.reflected_w), REFLECTED_COLOR if on else OFFLINE)
+        # On the Z screen the meter sends no power figures: say so, in yellow.
+        self.hud.set("fwd", "N/A" if zs else fmt_watts(big), WARN_COLOR if zs else FORWARD_COLOR,
+                     label=self._fwd_label(zs))
+        self.hud.set("ref", "N/A" if zs else fmt_watts(m.reflected_w),
+                     WARN_COLOR if zs else REFLECTED_COLOR if on else OFFLINE)
         self.hud.set("swr", f"{m.swr:.2f}" if on else "—", swr_color(m.swr) if on else OFFLINE)
-        self.bar_fwd.set_value(r.forward_w, peak=m.peak_w, dim=m.holding)
+        self.bar_fwd.set_value(m.forward_w, peak=m.peak_w, dim=m.holding)
         self.bar_ref.set_value(m.reflected_w, dim=m.holding)
         self.bar_swr.set_value(m.swr if on else 1.0, dim=m.holding)
 
         self.r_peak.set(fmt_watts(m.peak_w), FORWARD_COLOR if m.peak_w > 0 else None)
         self.r_avg.set(fmt_watts(m.average_w), FORWARD_COLOR if m.average_w > 0 else None)
-        self.r_dbm.set(f"{r.dbm:.1f} dBm" if on else "—")
+        self.r_dbm.set(f"{r.dbm:.1f} dBm" if on and m.power_known else "—")
         rl = None if m.swr <= 1 else -20 * math.log10((m.swr - 1) / (m.swr + 1))
         self.r_rl.set(f"{rl:.1f} dB" if on and rl is not None else "—")
         live = m.transmitting
         self.r_z.set(f"{r.z_ohms:.1f} Ω" if live else "—")
-        self.r_phase.set(f"{r.phase_deg:.1f}°" if live else "—")
+        self.r_phase.set(f"{r.phase_deg:.1f}°".replace("-", "−") if live else "—")
+        self.r_r.set(f"{r.r_ohms:.1f} Ω" if live else "—")
+        self.r_x.set(f"{r.x_ohms:+.1f} Ω".replace("-", "−") if live else "—")
         self.title_box.set(r.callsign or "—")
+        self.mode_box.set(r.mode_name)
+        self.hud.set_mode_letter(r.mode_letter)
+        self.mode_box.setToolTip(f"{r.mode_label}, set with the meter's Peak/Average/Tune Up button")
 
         if m.transmitting:
-            self.st_tx.setText("  TX")
+            self.st_tx.setText("  TX · meter on Z screen, no power reading" if zs else "  TX")
             self.st_tx.setStyleSheet(f"color: {ERR_COLOR}; font-weight: bold;")
-        elif m.holding:
-            self.st_tx.setText("  HOLD")
-            self.st_tx.setStyleSheet("color: #2f6d8a; font-weight: bold;")
         else:
             self.st_tx.setText("")
         self.st_rate.setText(f"  {len(self._rx_times) / 2:.0f}/s")
@@ -474,9 +488,11 @@ class MainWindow(QMainWindow):
             self.hud.set_dim(False)
             for key in ("fwd", "ref", "swr"):
                 self.hud.set(key, "—", OFFLINE)
+            self.hud.set("fwd", "—", OFFLINE, label=self._fwd_label())
         for b in (self.bar_fwd, self.bar_ref, self.bar_swr):
             b.set_offline()
-        for w in (self.r_peak, self.r_avg, self.r_dbm, self.r_rl, self.r_z, self.r_phase):
+        for w in (self.r_peak, self.r_avg, self.r_dbm, self.r_rl, self.r_z, self.r_phase, self.r_r, self.r_x,
+                  self.mode_box):
             w.set("—", OFFLINE)
         self.st_tx.setText("")
         self.st_rate.setText("")
@@ -493,14 +509,23 @@ class MainWindow(QMainWindow):
         self.settings.display = key
         self.mode_buttons[key].setChecked(True)
         self.display_actions[key].setChecked(True)
-        label = {"live": "Forward",
-                 "peak": f"Forward · peak {self.settings.peak_seconds:g} s",
-                 "average": f"Forward · average {self.settings.average_seconds:g} s"}[key]
         value, color = self.hud.rows[0][3], self.hud.rows[0][4]
-        if self.last is not None and color != OFFLINE:
+        zs = self.last is not None and self.last.z_screen and bool(self._rx_times)   # live data
+        label = self._fwd_label(zs)
+        if zs:
+            value, color = "N/A", WARN_COLOR
+        elif self.last is not None and color != OFFLINE:
             m = self.last
             value = fmt_watts({"live": m.forward_w, "peak": m.peak_w, "average": m.average_w}[key])
         self.hud.set("fwd", value, color, label=label)
+
+    def _fwd_label(self, z_screen: bool = False) -> str:
+        """Heading over the big forward figure: what it shows, or why it's blank."""
+        if z_screen:
+            return "Forward · Z screen"
+        return {"live": "Forward",
+                "peak": f"Forward · peak {self.settings.peak_seconds:g} s",
+                "average": f"Forward · average {self.settings.average_seconds:g} s"}[self.settings.display]
 
     def clear(self) -> None:
         self.tracker.reset()

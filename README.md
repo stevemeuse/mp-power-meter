@@ -5,7 +5,8 @@ Software for the **TelePost LP-100A** digital vector RF wattmeter on Linux:
 - **`mp-power-meterd`**: a daemon that owns the meter's serial port, polls it,
   and shares it with any number of clients over TCP (port 4534).
 - **`mp-power-meter`**: a Qt6 window showing forward and reflected power,
-  SWR, peak and average power, return loss, |Z| and phase, with a strip chart
+  SWR, peak and average power, return loss, |Z| and phase, and the
+  meter's Peak/Average/Tune Up setting, with a strip chart
   and CSV recording.
   View ▸ Full / Meter only / Small switches between the whole window, just the
   read-out and bars, or a compact strip of forward, reflected and SWR values
@@ -62,9 +63,18 @@ produces one 43-byte record starting with `;` and **no line terminator**:
 | 3 | Unknown | Always `1` so far |
 | 4 | Callsign | Padded to 6 characters |
 | 5 | Unknown | `2` at idle and low power, `1` above ~15 W (auto power range?) |
-| 6 | Unknown | Always `1` so far |
+| 6 | Peak/Average/Tune Up | The meter's Peak/Average/Tune Up button: `0` = **w** (Average), `1` = **W** (Peak), `2` = **T** (Tune Up) |
 | 7 | Power, dBm | |
 | 8 | SWR | Drops to 1.00 as soon as RF stops, even while field 0 is still holding |
+
+The meter's other button, which switches its screen between power and
+Z / R / PH / X, isn't reported in the record. On the Z screen the meter freezes fields 0
+and 7 (power and dBm) at whatever they last read on the power screen, while
+|Z|, phase and SWR stay live. So the clients don't use field 0 to tell whether
+you're transmitting: a carrier is SWR above 1.00, or a phase within 20° of 0
+(a 1.00 match). A power figure still showing, unchanged, more than 3 s after
+the last carrier is taken as frozen. While it stays frozen, the clients show
+no power, and a carrier means "transmitting, meter on its Z screen".
 
 Anything a client sends is passed to the meter between polls, except chunks
 made only of `P` (poll) bytes, which are dropped because the daemon already
@@ -86,5 +96,5 @@ Requires Python 3.10+, PyQt6 and pyserial.
 
 ## To do
 
-- Identify fields 3, 5 and 6 (capture while pressing the meter's buttons).
+- Identify fields 3 and 5 (capture while pressing the meter's buttons).
 - Meter control (mode, range, alarm) once the LP-100A's commands are known.

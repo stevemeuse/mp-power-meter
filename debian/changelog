@@ -1,3 +1,14 @@
+mp-power-meter (0.1.4) unstable; urgency=medium
+
+  * Show the meter's Peak/Average/Tune Up setting (window, Small layout,
+    CLI, JSON and CSV).
+  * R and X next to |Z| and Phase in the Full layout.
+  * Handle the meter's Z / R / PH / X screen, where it freezes its power
+    readings: N/A for forward and reflected while transmitting.
+  * Show 0 W as soon as the carrier drops.
+
+ -- Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com>  Fri, 11 Dec 2026 21:45:00 -0500
+
 mp-power-meter (0.1.3) unstable; urgency=medium
 
   * Restore window position and size, recent chart data, and CSV

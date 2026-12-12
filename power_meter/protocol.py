@@ -14,12 +14,14 @@ Fields after the leading ``;`` (comma separated):
     3  unknown, always 1 so far (alarm set-point index?)
     4  callsign, space padded to 6
     5  unknown: 2 at idle / low power, 1 above ~15 W (auto power range?)
-    6  unknown, always 1 so far (meter mode?)
+    6  the meter's Peak/Average/Tune Up button: 0 = "w" (Average), 1 = "W"
+       (Peak), 2 = "T" (Tune Up), the letter the meter shows; see METER_MODES.
+       (The meter's other button, power <-> Z/R/PH/X screen, is not reported.)
     7  power, dBm
     8  SWR                   (drops to 1.00 as soon as RF stops, even while
                               field 0 is still holding)
 
-Fields 3, 5 and 6 are kept raw until they are identified.
+Fields 3 and 5 are kept raw until they are identified.
 """
 
 from __future__ import annotations
@@ -31,6 +33,22 @@ POLL = b"P"
 START = b";"
 RECORD_LEN = 43
 NUM_FIELDS = 9
+
+# Field 6 -> (letter the meter shows, name). Identified on real hardware
+# 2026-12-11 by pressing the meter's Peak/Average/Tune Up button.
+METER_MODES = {
+    "0": ("w", "Average"),
+    "1": ("W", "Peak"),
+    "2": ("T", "Tune Up"),
+}
+
+
+def mode_label(code: str) -> str:
+    """'Peak (W)' for a known mode code, 'Mode 7' for an unknown one."""
+    if code in METER_MODES:
+        letter, name = METER_MODES[code]
+        return f"{name} ({letter})"
+    return f"Mode {code}" if code else "—"
 
 
 class ParseError(ValueError):
@@ -49,6 +67,36 @@ class Reading:
     field5: str
     field6: str
     raw: bytes = field(repr=False, compare=False, default=b"")
+
+    @property
+    def mode(self) -> str:
+        """The meter's mode code (field 6): "0", "1" or "2"."""
+        return self.field6
+
+    @property
+    def mode_name(self) -> str:
+        """The meter's mode as a word, e.g. "Peak" (or "Mode 7" if unknown)."""
+        return METER_MODES[self.field6][1] if self.field6 in METER_MODES else mode_label(self.field6)
+
+    @property
+    def mode_letter(self) -> str:
+        """The letter the meter shows for its mode: "w", "W" or "T" ("?" if unknown)."""
+        return METER_MODES[self.field6][0] if self.field6 in METER_MODES else "?"
+
+    @property
+    def mode_label(self) -> str:
+        """The mode with the meter's own letter, e.g. "Peak (W)"."""
+        return mode_label(self.field6)
+
+    @property
+    def r_ohms(self) -> float:
+        """Resistance, |Z| cos(phase)."""
+        return self.z_ohms * math.cos(math.radians(self.phase_deg))
+
+    @property
+    def x_ohms(self) -> float:
+        """Reactance, |Z| sin(phase): + inductive, - capacitive."""
+        return self.z_ohms * math.sin(math.radians(self.phase_deg))
 
     @property
     def gamma(self) -> float:
@@ -77,6 +125,7 @@ class Reading:
             "phase_deg": self.phase_deg,
             "return_loss_db": None if self.return_loss_db is None else round(self.return_loss_db, 2),
             "callsign": self.callsign,
+            "peak_avg_tune": self.mode_name,
             "field3": self.field3,
             "field5": self.field5,
             "field6": self.field6,

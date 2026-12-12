@@ -42,9 +42,12 @@ def open_source(args) -> MeterSource:
 
 def fmt_line(m) -> str:
     r = m.reading
-    hold = " hold" if m.holding else ""
-    return (f"Fwd {r.forward_w:8.2f} W   Ref {m.reflected_w:7.2f} W   SWR {m.swr:4.2f}{hold:5}  "
-            f"{r.dbm:5.1f} dBm   Peak {m.peak_w:8.2f} W   Avg {m.average_w:8.2f} W   "
+    hold = " Zscr" if m.z_screen else ""
+    dbm = f"{r.dbm:5.1f}" if m.power_known else "  —  "
+    fwd = f"{'N/A':>8}  " if m.z_screen else f"{m.forward_w:8.2f} W"
+    ref = f"{'N/A':>7}  " if m.z_screen else f"{m.reflected_w:7.2f} W"
+    return (f"{r.mode_name:<7}  Fwd {fwd}   Ref {ref}   SWR {m.swr:4.2f}{hold:5}  "
+            f"{dbm} dBm   Peak {m.peak_w:8.2f} W   Avg {m.average_w:8.2f} W   "
             f"|Z| {r.z_ohms:5.1f} Ω  {r.phase_deg:5.1f}°")
 
 
@@ -59,7 +62,8 @@ def cmd_read(src, args) -> int:
         print(r.raw.decode("ascii", "replace"))
     else:
         print(f"forward  {r.forward_w:.2f} W\nreflected {r.reflected_w:.2f} W\nSWR      {r.swr:.2f}\n"
-              f"power    {r.dbm:.1f} dBm\n|Z|      {r.z_ohms:.1f} ohms\nphase    {r.phase_deg:.1f} deg")
+              f"power    {r.dbm:.1f} dBm\n|Z|      {r.z_ohms:.1f} ohms\nphase    {r.phase_deg:.1f} deg\n"
+              f"pk/avg   {r.mode_label}")
     return 0
 
 
@@ -103,7 +107,7 @@ def cmd_log(src, args) -> int:
             if r is None:
                 continue
             m = tr.update(r)
-            if args.tx_only and r.forward_w <= 0:
+            if args.tx_only and m.forward_w <= 0 and not m.transmitting:
                 continue
             if m.time - last_row < args.every:
                 continue
