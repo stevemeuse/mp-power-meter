@@ -28,7 +28,9 @@ class Settings:
     chart_seconds: int = 60
     log_file: str = ""
     log_tx_only: bool = True
+    recording: bool = False              # was recording at quit: resume at start-up
     always_on_top: bool = False
+    window_geometry: str = ""            # base64 QMainWindow.saveGeometry(), as in rotor
 
     @classmethod
     def load(cls) -> "Settings":

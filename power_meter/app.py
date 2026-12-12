@@ -8,12 +8,12 @@ import os
 import sys
 import time
 
-from PyQt6.QtCore import QSettings, QSize, Qt, QTimer
+from PyQt6.QtCore import QByteArray, QSettings, QSize, Qt, QTimer
 from PyQt6.QtGui import QAction, QActionGroup, QIcon, QKeySequence, QPalette
 from PyQt6.QtWidgets import (QApplication, QButtonGroup, QFileDialog, QGridLayout, QHBoxLayout,
                              QLabel, QMainWindow, QMenu, QMessageBox, QVBoxLayout, QWidget)
 
-from . import DEFAULT_TCP_PORT, __version__
+from . import DEFAULT_TCP_PORT, __version__, session
 from .protocol import Reading
 from .settings import Settings, auto_scale
 from .setup_dialog import SetupDialog
@@ -44,6 +44,8 @@ class MainWindow(QMainWindow):
         self.log_file = None
         self.log_writer = None
         self.log_rows = 0
+        self._resume_path: str | None = None
+        self._msg_error = False
         self._rx_times: list[float] = []
 
         self._build_ui()
@@ -230,8 +232,16 @@ class MainWindow(QMainWindow):
         QTimer.singleShot(0, lambda: self._size_for_layout(key))
 
     def _size_for_layout(self, key: str) -> None:
+        """Size the window for this layout. Only the size changes: the window
+        stays where it is. Full can be maximized; the compact layouts can't."""
         if key != self._layout:
             return
+        q = QSettings("mp-power-meter", "mp-power-meter")
+        if key == "full" and q.value("maximized/full", False, type=bool):
+            self.showMaximized()
+            return
+        if self.isMaximized():
+            self.showNormal()
         self.centralWidget().layout().activate()
         hint = self.minimumSizeHint()
         if key == "full":
@@ -249,7 +259,40 @@ class MainWindow(QMainWindow):
                     hint.height() if key != "full" else max(size.height(), hint.height()))
 
     def _remember_size(self, key: str) -> None:
-        QSettings("mp-power-meter", "mp-power-meter").setValue(f"size/{key}", self.size())
+        q = QSettings("mp-power-meter", "mp-power-meter")
+        maximized = self.isMaximized()
+        q.setValue(f"maximized/{key}", maximized)
+        q.setValue(f"size/{key}", self.normalGeometry().size() if maximized else self.size())
+
+    def restore_session(self) -> None:
+        """Call before show(): window position and size, recent chart data.
+        Recording is resumed by resume_recording() once the window is up."""
+        s = self.settings
+        if s.window_geometry:
+            self.restoreGeometry(QByteArray.fromBase64(s.window_geometry.encode("ascii")))
+        n = session.load_history(self.chart, self.tracker)
+        if n:
+            full = self.settings.full_scale_w or auto_scale(self.chart.peak())
+            self.chart.full = full
+            self.bar_fwd.set_full(full)
+            self.bar_ref.set_full(max(full / 10, 1))
+
+    def resume_recording(self) -> None:
+        s = self.settings
+        if s.recording and s.log_file:
+            self._resume_path = s.log_file
+            try:
+                self.act_log.setChecked(True)
+            finally:
+                self._resume_path = None
+
+    def _save_session(self) -> None:
+        s = self.settings
+        self._remember_size(self._layout)
+        s.window_geometry = bytes(self.saveGeometry().toBase64()).decode("ascii")
+        s.recording = self.log_file is not None
+        session.save_history(self.chart, self.tracker)
+        s.save()
 
     def _context_menu(self, pos) -> None:
         menu = QMenu(self)
@@ -286,7 +329,7 @@ class MainWindow(QMainWindow):
         w.reading.connect(self.on_reading)
         w.connected.connect(lambda d: self._set_conn(True, f"Connected: {self.settings.describe()}"))
         w.disconnected.connect(self._on_disconnected)
-        w.no_data.connect(lambda: self.st_msg.setText("No data from the meter — is it switched on?"))
+        w.no_data.connect(lambda: self.message("No data from the meter — is it switched on?", error=True))
         w.port_busy.connect(self.on_port_busy)
         self.worker = w
         w.start()
@@ -303,11 +346,21 @@ class MainWindow(QMainWindow):
         elif ok:
             self.conn_label.setText(f"  ● {text}")
             self.conn_label.setStyleSheet(f"color: {OK_COLOR};")
-            self.st_msg.setText("")
+            if self._msg_error:
+                self.message("")
         else:
             self.conn_label.setText("  ○ Not connected")
             self.conn_label.setStyleSheet(f"color: {ERR_COLOR};")
-            self.st_msg.setText(text)
+            self.message(text, error=True)
+
+    def message(self, text: str, error: bool = False, timeout: float = 0) -> None:
+        """Left side of the status bar. Errors stay until the connection comes
+        back; notices can fade after ``timeout`` seconds."""
+        self.st_msg.setText(text)
+        self._msg_error = error
+        if timeout:
+            QTimer.singleShot(int(timeout * 1000),
+                              lambda: self.st_msg.text() == text and self.message(""))
 
     def _on_disconnected(self, why: str) -> None:
         self._set_conn(False, why)
@@ -440,18 +493,28 @@ class MainWindow(QMainWindow):
             return
         if self.log_file:
             return
-        start = self.settings.log_file or os.path.join(os.path.expanduser("~"), "power-log.csv")
-        path, _ = QFileDialog.getSaveFileName(self, "Record readings to", start, "CSV files (*.csv)",
-                                              options=QFileDialog.Option.DontConfirmOverwrite)
+        resuming = self._resume_path is not None
+        if resuming:
+            path = self._resume_path
+        else:
+            start = self.settings.log_file or os.path.join(os.path.expanduser("~"), "power-log.csv")
+            path, _ = QFileDialog.getSaveFileName(self, "Record readings to", start, "CSV files (*.csv)",
+                                                  options=QFileDialog.Option.DontConfirmOverwrite)
         f = None
         if path:
             try:
                 f = open(path, "a", newline="")
             except OSError as e:
-                QMessageBox.warning(self, "Cannot record", str(e))
+                if resuming:
+                    self.message(f"Could not resume recording to {path}: {e.strerror or e}")
+                    self.settings.recording = False
+                else:
+                    QMessageBox.warning(self, "Cannot record", str(e))
         if f is None:
             self.act_log.setChecked(False)
             return
+        if resuming:
+            self.message(f"Recording resumed: appending to {path}", timeout=10)
         self.settings.log_file = path
         self.log_file, self.log_writer, self.log_rows = f, csv.writer(f), 0
         if f.tell() == 0:
@@ -467,11 +530,11 @@ class MainWindow(QMainWindow):
                           "port or through mp-power-meterd.</p>")
 
     def closeEvent(self, ev) -> None:
-        self._remember_size(self._layout)
         self.stop()
+        self._save_session()
         if self.log_file:
             self.log_file.close()
-        self.settings.save()
+            self.log_file = self.log_writer = None
         super().closeEvent(ev)
 
 
@@ -491,6 +554,8 @@ def main(argv: list[str] | None = None) -> int:
     app.setWindowIcon(QIcon.fromTheme("mp-power-meter"))
     settings = Settings.load()
     w = MainWindow(settings)
+    w.restore_session()
     w.show()
     w.start()
+    w.resume_recording()
     return app.exec()

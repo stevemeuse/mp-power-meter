@@ -1,32 +1,8 @@
 """The window's Full / Meter only / Small layouts (offscreen, throwaway settings)."""
 
-import os
-import shutil
-import tempfile
 import unittest
 
-try:
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PyQt6.QtWidgets import QApplication
-except ImportError:  # PyQt6 is only needed for the GUI
-    QApplication = None
-
-_tmp = None
-_app = None
-
-
-def setUpModule():
-    global _tmp, _app
-    if QApplication is None:
-        return
-    _tmp = tempfile.mkdtemp()
-    os.environ["XDG_CONFIG_HOME"] = _tmp      # keep the user's real settings out of it
-    _app = QApplication.instance() or QApplication([])
-
-
-def tearDownModule():
-    if _tmp:
-        shutil.rmtree(_tmp, ignore_errors=True)
+from tests.qt_helper import QApplication, reset_settings, settle
 
 
 @unittest.skipIf(QApplication is None, "PyQt6 not installed")
@@ -34,6 +10,7 @@ class LayoutTests(unittest.TestCase):
     def setUp(self):
         from power_meter.app import MainWindow
         from power_meter.settings import Settings
+        reset_settings()
         self.settings = Settings()
         self.settings.net_port = 1          # nothing there; no connection needed
         self.w = MainWindow(self.settings)
@@ -44,8 +21,7 @@ class LayoutTests(unittest.TestCase):
         self.w.close()
 
     def settle(self):
-        for _ in range(5):
-            _app.processEvents()
+        settle()
 
     def shown(self):
         w = self.w

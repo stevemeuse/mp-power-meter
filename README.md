@@ -10,6 +10,9 @@ Software for the **TelePost LP-100A** digital vector RF wattmeter on Linux:
   View ▸ Full / Meter only / Small switches between the whole window, just the
   read-out and bars, or a compact strip of forward, reflected and SWR values
   (also on the right-click menu; each layout remembers its own size).
+  Like MP Rotor Control it picks up where you left off: window position and
+  size, layout and settings, the last minute or so of chart data, and CSV
+  recording if it was on when you quit.
 - **`mp-power-meter-cli`**: the same readings in a terminal or script.
 
 ![MP Power Meter main window](images/main-window.png)
