@@ -1,3 +1,12 @@
+mp-power-meter (0.1.3) unstable; urgency=medium
+
+  * Restore window position and size, recent chart data, and CSV
+    recording if it was on at quit, like MP Rotor Control.
+  * Small layout: greyed last values and a green/amber/red connection dot.
+  * mp-power-meterd shuts down cleanly with clients connected.
+
+ -- Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com>  Fri, 11 Dec 2026 20:40:00 -0500
+
 mp-power-meter (0.1.2) unstable; urgency=medium
 
   * View menu layouts: Full, Meter only (read-out and bars) and Small

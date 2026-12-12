@@ -2,7 +2,7 @@
 %{!?_unitdir:%global _unitdir %{_prefix}/lib/systemd/system}
 
 Name:           mp-power-meter
-Version:        0.1.2
+Version:        0.1.3
 Release:        1%{?dist}
 Summary:        RF power and SWR from a TelePost LP-100A wattmeter
 License:        GPL-3.0-or-later
@@ -71,6 +71,10 @@ make install DESTDIR=%{buildroot} PREFIX=%{_prefix} SYSCONFDIR=%{_sysconfdir} \
 %config(noreplace) %{_sysconfdir}/default/mp-power-meterd
 
 %changelog
+* Fri Dec 11 2026 Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com> - 0.1.3-1
+- Picks up where you left off, like MP Rotor Control: window position and size (and maximized), recent strip-chart and peak/average data, and CSV recording if it was on at quit.
+- Small layout: when the meter or the connection goes away, the last forward, reflected and SWR values stay but turn grey, and a dot shows the state (green live, amber no data from the meter, red not connected); hover it for the reason.
+- mp-power-meterd now shuts down cleanly with clients connected, and clients see the connection close.
 * Fri Dec 11 2026 Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com> - 0.1.2-1
 - View menu layouts: Full (everything), Meter only (read-out and bar meters, no chart or detail boxes) and Small (a compact strip of forward power, reflected power and SWR). Ctrl+Shift+1/2/3, or right-click the window.
 - Each layout remembers its own window size, and the last layout is restored at start-up.

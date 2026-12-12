@@ -63,6 +63,39 @@ class LayoutTests(unittest.TestCase):
         self.w.close()
         self.assertEqual(Settings.load().layout, "meter")
 
+    def reading(self, fwd=47.3):
+        from power_meter.protocol import parse
+        from tests.fake_meter import record
+        self.w.on_reading(parse(record(fwd)))
+
+    def test_small_offline_greys_last_values_and_shows_red_dot(self):
+        from power_meter.style import BAD_COLOR, GOOD_COLOR, WARN_COLOR
+        self.w.set_layout("small")
+        self.settle()
+        self.assertTrue(self.w.hud.show_dot)
+        self.reading()
+        self.assertFalse(self.w.hud.dim)
+        self.assertEqual(self.w.hud.dot_color, GOOD_COLOR)
+        self.w._on_no_data()
+        self.assertEqual(self.w.hud.dot_color, WARN_COLOR)
+        self.w._on_disconnected("connection refused")
+        self.assertTrue(self.w.hud.dim)
+        self.assertEqual(self.w.hud.dot_color, BAD_COLOR)
+        self.assertIn("connection refused", self.w.hud.toolTip())
+        self.assertEqual(self.w.hud.rows[0][3], "47.3 W")     # last value kept
+        self.reading(50.0)                                     # back again
+        self.assertFalse(self.w.hud.dim)
+        self.assertEqual(self.w.hud.dot_color, GOOD_COLOR)
+
+    def test_full_offline_shows_dashes_and_no_dot(self):
+        self.w.set_layout("full")
+        self.settle()
+        self.assertFalse(self.w.hud.show_dot)
+        self.reading()
+        self.w._on_disconnected("connection refused")
+        self.assertFalse(self.w.hud.dim)
+        self.assertEqual(self.w.hud.rows[0][3], "—")
+
     def test_unknown_layout_falls_back_to_full(self):
         self.w.set_layout("bogus")
         self.settle()

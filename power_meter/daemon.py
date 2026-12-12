@@ -193,10 +193,16 @@ class Daemon:
             ready.set()
         async with server:
             await stop.wait()
-        log.info("shutting down")
-        self.poller.stop()
-        for w in list(self.clients):
-            w.close()
+            log.info("shutting down")
+            self.poller.stop()
+            # Close the clients first: leaving this block waits for every
+            # connection to end (Python 3.12+), and they should see it end.
+            server.close()
+            clients = list(self.clients)
+            for w in clients:
+                w.close()
+            if clients:
+                await asyncio.wait([asyncio.ensure_future(w.wait_closed()) for w in clients], timeout=2)
         self.poller.join(timeout=2)
 
     def request_stop(self) -> None:

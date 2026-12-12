@@ -93,6 +93,22 @@ class DaemonTests(unittest.TestCase):
             with self.assertRaises(PortBusyError):
                 SerialMeter(self.meter.path).open()
 
+    def test_clients_see_daemon_stop(self):
+        from power_meter.sources import MeterError
+        h = DaemonHarness(self.meter.path)
+        d = h.__enter__()
+        c = NetworkMeter("127.0.0.1", d.bound_port)
+        c.open()
+        try:
+            self.assertIsNotNone(c.read(2))
+            h.__exit__(None, None, None)
+            self.assertFalse(h.thread.is_alive(), "daemon did not shut down with a client connected")
+            with self.assertRaises(MeterError):
+                for _ in range(30):
+                    c.read(0.1)
+        finally:
+            c.close()
+
     def test_daemon_waits_for_missing_port(self):
         with DaemonHarness("/dev/does-not-exist") as d:
             with NetworkMeter("127.0.0.1", d.bound_port, poll_if_silent=0.1) as c:

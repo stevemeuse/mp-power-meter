@@ -18,8 +18,9 @@ from .protocol import Reading
 from .settings import Settings, auto_scale
 from .setup_dialog import SetupDialog
 from .stats import CSV_HEADER, Measurement, Tracker, csv_row
-from .style import (BG_COLOR, FORWARD_COLOR, OFFLINE, REC_COLOR, REFLECTED_COLOR, TEXT_COLOR,
-                    Hud, PillButton, ReadoutBox, swr_color)
+from .style import (BAD_COLOR, BG_COLOR, FORWARD_COLOR, GOOD_COLOR, OFFLINE, REC_COLOR,
+                    REFLECTED_COLOR, TEXT_COLOR, WARN_COLOR, Hud, PillButton, ReadoutBox,
+                    swr_color)
 from .widgets import BarMeter, StripChart
 from .worker import MeterWorker
 
@@ -27,6 +28,11 @@ APP_NAME = "MP Power Meter"
 MODES = (("live", "Live", "Big read-out: live forward power (Ctrl+1)"),
          ("peak", "Peak", "Big read-out: peak forward power over the peak window (Ctrl+2)"),
          ("average", "Avg", "Big read-out: average forward power while transmitting (Ctrl+3)"))
+# The connection dot shown in the Small layout (which has no status bar).
+LINK_COLORS = {"ok": GOOD_COLOR,             # readings arriving
+               "nodata": WARN_COLOR,         # connected, but the meter isn't answering
+               "offline": BAD_COLOR,         # not connected to the daemon / serial port
+               "connecting": OFFLINE}
 LAYOUTS = (("full", "&Full", "Ctrl+Shift+1"),
            ("meter", "&Meter only", "Ctrl+Shift+2"),
            ("small", "&Small", "Ctrl+Shift+3"))
@@ -46,6 +52,7 @@ class MainWindow(QMainWindow):
         self.log_rows = 0
         self._resume_path: str | None = None
         self._msg_error = False
+        self._link = "connecting"
         self._rx_times: list[float] = []
 
         self._build_ui()
@@ -223,6 +230,9 @@ class MainWindow(QMainWindow):
         self.chart.setVisible(full)
         self.statusBar().setVisible(not small)
         self.hud.set_horizontal(small, scale=2.2)
+        self.hud.set_show_dot(small)
+        if not self._rx_times:
+            self._show_offline()      # dashes or greyed values, to suit the layout
         m = 6 if small else 8
         self.outer.setContentsMargins(m, m, m, m)
         self.layout_actions[key].setChecked(True)
@@ -325,11 +335,12 @@ class MainWindow(QMainWindow):
         self.stop()
         self.tracker.reset()
         self._set_conn(None, f"Connecting to {self.settings.describe()} …")
+        self._set_link("connecting", f"Connecting to {self.settings.describe()} …")
         w = MeterWorker(self.settings, self)
         w.reading.connect(self.on_reading)
-        w.connected.connect(lambda d: self._set_conn(True, f"Connected: {self.settings.describe()}"))
+        w.connected.connect(self._on_connected)
         w.disconnected.connect(self._on_disconnected)
-        w.no_data.connect(lambda: self.message("No data from the meter — is it switched on?", error=True))
+        w.no_data.connect(self._on_no_data)
         w.port_busy.connect(self.on_port_busy)
         self.worker = w
         w.start()
@@ -362,12 +373,29 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(int(timeout * 1000),
                               lambda: self.st_msg.text() == text and self.message(""))
 
+    def _set_link(self, state: str, tooltip: str) -> None:
+        """Connection state for the Small layout's dot and the read-out's tooltip."""
+        self._link = state
+        self.hud.set_status(LINK_COLORS[state], tooltip)
+
+    def _on_connected(self, _description: str) -> None:
+        self._set_conn(True, f"Connected: {self.settings.describe()}")
+        # Grey until the first reading turns it green.
+        self._set_link("connecting", f"Connected to {self.settings.describe()}, waiting for the meter …")
+
+    def _on_no_data(self) -> None:
+        self.message("No data from the meter — is it switched on?", error=True)
+        self._set_link("nodata", f"Connected to {self.settings.describe()}, but no data from the "
+                                 "meter — is it switched on?")
+
     def _on_disconnected(self, why: str) -> None:
         self._set_conn(False, why)
+        self._set_link("offline", f"Not connected: {why}")
         self._show_offline()
 
     def on_port_busy(self, device: str, who: str) -> None:
         self._set_conn(False, f"{device} is in use by {who}")
+        self._set_link("offline", f"Not connected: {device} is in use by {who}")
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Icon.Question)
         box.setWindowTitle("Serial port in use")
@@ -401,6 +429,9 @@ class MainWindow(QMainWindow):
 
         on = r.forward_w > 0
         big = {"live": r.forward_w, "peak": m.peak_w, "average": m.average_w}[self.settings.display]
+        self.hud.set_dim(False)
+        if self._link != "ok":
+            self._set_link("ok", f"Connected: {self.settings.describe()}")
         self.hud.set("fwd", fmt_watts(big), FORWARD_COLOR)
         self.hud.set("ref", fmt_watts(m.reflected_w), REFLECTED_COLOR if on else OFFLINE)
         self.hud.set("swr", f"{m.swr:.2f}" if on else "—", swr_color(m.swr) if on else OFFLINE)
@@ -435,8 +466,14 @@ class MainWindow(QMainWindow):
             self.st_log.setText(f"  ● REC {self.log_rows}")
 
     def _show_offline(self) -> None:
-        for key in ("fwd", "ref", "swr"):
-            self.hud.set(key, "—", OFFLINE)
+        """No live data. Small keeps the last values, greyed out; the other
+        layouts (which have the status bar) show grey dashes."""
+        if getattr(self, "_layout", "full") == "small":
+            self.hud.set_dim(True)
+        else:
+            self.hud.set_dim(False)
+            for key in ("fwd", "ref", "swr"):
+                self.hud.set(key, "—", OFFLINE)
         for b in (self.bar_fwd, self.bar_ref, self.bar_swr):
             b.set_offline()
         for w in (self.r_peak, self.r_avg, self.r_dbm, self.r_rl, self.r_z, self.r_phase):
@@ -448,6 +485,8 @@ class MainWindow(QMainWindow):
         if self._rx_times and time.monotonic() - self._rx_times[-1] > 2.0:
             self._rx_times.clear()
             self._show_offline()
+            if self._link == "ok":
+                self._set_link("nodata", "No data from the meter for over 2 seconds")
 
     # ---- actions ------------------------------------------------------------
     def set_display(self, key: str) -> None:

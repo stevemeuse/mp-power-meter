@@ -173,6 +173,31 @@ class Hud(QWidget):
         self.samples = {}
         self.horizontal = False
         self.scale_override: float | None = None
+        self.dim = False                       # grey every value (no live data)
+        self.show_dot = False                  # connection dot (Small layout)
+        self.dot_color: QColor = OFFLINE
+
+    DOT = 10       # diameter of the connection dot
+    DOT_ROOM = 22  # space kept for it on the right
+
+    def set_dim(self, on: bool) -> None:
+        """Grey out the values but keep them: the last reading before the
+        connection or the meter went away."""
+        if on != self.dim:
+            self.dim = on
+            self.update()
+
+    def set_status(self, color: QColor, tooltip: str) -> None:
+        """Colour of the connection dot, and what hovering the read-out says."""
+        self.dot_color = color
+        self.setToolTip(tooltip)
+        self.update()
+
+    def set_show_dot(self, on: bool) -> None:
+        if on != self.show_dot:
+            self.show_dot = on
+            self.updateGeometry()
+            self.update()
 
     def set_horizontal(self, on: bool, scale: float | None = None) -> None:
         """Side by side, every row at ``scale`` (the compact Small layout)."""
@@ -214,12 +239,13 @@ class Hud(QWidget):
             w += self.GAP * (len(self.rows) - 1)
             tallest = max(QFontMetrics(big_font(self.font(), self._scale(sc))).height()
                           for _k, _l, sc, *_ in self.rows)
-            return QSize(w + 24, small.height() + tallest + 12)
+            return QSize(w + 24 + (self.DOT_ROOM if self.show_dot else 0),
+                         small.height() + tallest + 12)
         w, h = 0, 10
         for key, label, scale, *_ in self.rows:
             w = max(w, self._row_width(key, label, scale))
             h += small.height() + QFontMetrics(big_font(self.font(), scale)).height() + 2
-        return QSize(w + 24, h)
+        return QSize(w + 24 + (self.DOT_ROOM if self.show_dot else 0), h)
 
     def minimumSizeHint(self) -> QSize:
         return self.sizeHint()
@@ -239,10 +265,20 @@ class Hud(QWidget):
             p.setPen(DIM_TEXT)
             p.drawText(x, y + fm_s.ascent(), label)
             p.setFont(big)
-            p.setPen(color)
+            p.setPen(OFFLINE if self.dim else color)
             p.drawText(x, y + fm_s.height() + fm_b.ascent(), value)
             if self.horizontal:
                 x += self._row_width(key, label, scale) + self.GAP
             else:
                 y += fm_s.height() + fm_b.height() + 2
+        if self.show_dot:
+            d = self.DOT
+            cx, cy = self.width() - 8 - d, 8 + fm_s.ascent() / 2
+            glow = QColor(self.dot_color)
+            glow.setAlpha(70)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(glow)
+            p.drawEllipse(QRectF(cx - 3, cy - d / 2 - 3, d + 6, d + 6))
+            p.setBrush(self.dot_color)
+            p.drawEllipse(QRectF(cx, cy - d / 2, d, d))
         p.end()
