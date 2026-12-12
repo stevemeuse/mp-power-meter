@@ -1,3 +1,12 @@
+mp-power-meter (0.1.1) unstable; urgency=medium
+
+  * New look matching MP Rotor Control: dark canvas, translucent rounded
+    panels, big orange/cyan read-outs, pill buttons and preset-style boxes.
+  * Live / Peak / Avg, Clear and Rec buttons; rotor-style strip chart.
+  * The Meter menu is now Main; green/red connection status.
+
+ -- Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com>  Fri, 11 Dec 2026 19:55:00 -0500
+
 mp-power-meter (0.1.0) unstable; urgency=medium
 
   * First release: mp-power-meterd shares an LP-100A over TCP (raw protocol

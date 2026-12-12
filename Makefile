@@ -8,7 +8,7 @@ UNITDIR    ?= $(PREFIX)/lib/systemd/system
 DESTDIR    ?=
 PYTHON     ?= /usr/bin/python3
 APPDIR      = $(PREFIX)/share/$(NAME)
-DISTFILES   = Makefile README.md LICENSE $(NAME).spec power_meter tests data debian .github
+DISTFILES   = Makefile README.md LICENSE $(NAME).spec power_meter tests data debian .github images
 
 .PHONY: all install uninstall test dist deb rpm clean
 

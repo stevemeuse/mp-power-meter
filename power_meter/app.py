@@ -1,4 +1,4 @@
-"""MP Power Meter main window."""
+"""MP Power Meter main window, in the MP Rotor Control style."""
 
 from __future__ import annotations
 
@@ -9,42 +9,26 @@ import sys
 import time
 
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QAction, QActionGroup, QFont, QIcon, QKeySequence
-from PyQt6.QtWidgets import (QApplication, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
-                             QMainWindow, QMessageBox, QSizePolicy, QVBoxLayout, QWidget)
+from PyQt6.QtGui import QAction, QActionGroup, QIcon, QKeySequence, QPalette
+from PyQt6.QtWidgets import (QApplication, QButtonGroup, QFileDialog, QGridLayout, QHBoxLayout,
+                             QLabel, QMainWindow, QMessageBox, QVBoxLayout, QWidget)
 
 from . import DEFAULT_TCP_PORT, __version__
 from .protocol import Reading
 from .settings import Settings, auto_scale
 from .setup_dialog import SetupDialog
 from .stats import CSV_HEADER, Measurement, Tracker, csv_row
-from .widgets import BLUE, RED, BarMeter, StripChart
+from .style import (BG_COLOR, FORWARD_COLOR, OFFLINE, REC_COLOR, REFLECTED_COLOR, TEXT_COLOR,
+                    Hud, PillButton, ReadoutBox, swr_color)
+from .widgets import BarMeter, StripChart
 from .worker import MeterWorker
 
 APP_NAME = "MP Power Meter"
-DISPLAY_LABELS = {"live": "Forward", "peak": "Peak", "average": "Average"}
-
-
-class Readout(QWidget):
-    """A small caption over a value."""
-
-    def __init__(self, caption: str, parent=None):
-        super().__init__(parent)
-        self.caption = QLabel(caption)
-        self.caption.setStyleSheet("color: palette(placeholder-text);")
-        self.value = QLabel("—")
-        f = QFont(self.value.font())
-        f.setPointSizeF(f.pointSizeF() * 1.35)
-        f.setStyleHint(QFont.StyleHint.Monospace)
-        self.value.setFont(f)
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(0)
-        lay.addWidget(self.caption)
-        lay.addWidget(self.value)
-
-    def set(self, text: str) -> None:
-        self.value.setText(text)
+MODES = (("live", "Live", "Big read-out: live forward power (Ctrl+1)"),
+         ("peak", "Peak", "Big read-out: peak forward power over the peak window (Ctrl+2)"),
+         ("average", "Avg", "Big read-out: average forward power while transmitting (Ctrl+3)"))
+OK_COLOR = "#2a9d4b"          # rotor's status-bar colours
+ERR_COLOR = "#c0392b"
 
 
 class MainWindow(QMainWindow):
@@ -59,90 +43,113 @@ class MainWindow(QMainWindow):
         self.log_rows = 0
         self._rx_times: list[float] = []
 
-        self.setWindowTitle(APP_NAME)
         self._build_ui()
         self._build_menus()
         self._apply_settings()
+        self._show_offline()
 
-        self.stale_timer = QTimer(self, interval=500, timeout=self._check_stale)
-        self.stale_timer.start()
-        self.chart_timer = QTimer(self, interval=250, timeout=self.chart.update)
-        self.chart_timer.start()
+        QTimer(self, interval=500, timeout=self._check_stale).start()
+        QTimer(self, interval=100, timeout=self.chart.update).start()
 
     # ---- UI ----------------------------------------------------------------
     def _build_ui(self) -> None:
-        central = QWidget()
-        outer = QVBoxLayout(central)
-        outer.setContentsMargins(14, 10, 14, 10)
-        outer.setSpacing(8)
+        canvas = QWidget()
+        pal = canvas.palette()
+        pal.setColor(QPalette.ColorRole.Window, BG_COLOR)
+        pal.setColor(QPalette.ColorRole.WindowText, TEXT_COLOR)
+        canvas.setPalette(pal)
+        canvas.setAutoFillBackground(True)
 
-        top = QHBoxLayout()
-        big = QVBoxLayout()
-        big.setSpacing(0)
-        self.big_caption = QLabel("Forward")
-        self.big_caption.setStyleSheet("color: palette(placeholder-text);")
-        self.big_value = QLabel("—")
-        bf = QFont(self.big_value.font())
-        bf.setPointSizeF(bf.pointSizeF() * 3.6)
-        bf.setBold(True)
-        self.big_value.setFont(bf)
-        self.big_value.setMinimumWidth(self.big_value.fontMetrics().horizontalAdvance("0000.0 W") + 8)
-        big.addWidget(self.big_caption)
-        big.addWidget(self.big_value)
-        top.addLayout(big)
-        top.addStretch(1)
+        # top row: display mode, clear, record ... meter title
+        self.mode_buttons: dict[str, PillButton] = {}
+        group = QButtonGroup(self)
+        group.setExclusive(True)
+        row = QHBoxLayout()
+        row.setSpacing(4)
+        for key, text, tip in MODES:
+            b = PillButton(text, tip, checkable=True)
+            b.clicked.connect(lambda _=False, k=key: self.set_display(k))
+            group.addButton(b)
+            row.addWidget(b)
+            self.mode_buttons[key] = b
+        row.addSpacing(10)
+        clear = PillButton("Clear", "Clear the chart, peak and average (Ctrl+L)")
+        clear.clicked.connect(self.clear)
+        row.addWidget(clear)
+        self.rec_button = PillButton("● Rec", "Record readings to a CSV file (Ctrl+R)",
+                                     checkable=True, fill=REC_COLOR)
+        self.rec_button.clicked.connect(lambda on: self.act_log.setChecked(on))
+        row.addWidget(self.rec_button)
+        row.addStretch(1)
+        self.title_box = ReadoutBox("LP-100A", sample="WWWWWW")
+        self.title_box.setToolTip("Callsign set in the meter")
+        row.addWidget(self.title_box)
 
-        grid = QGridLayout()
-        grid.setHorizontalSpacing(22)
-        self.r_ref = Readout("Reflected")
-        self.r_swr = Readout("SWR")
-        self.r_dbm = Readout("Power")
-        self.r_rl = Readout("Return loss")
-        self.r_peak = Readout("Peak")
-        self.r_avg = Readout("Average")
-        self.r_z = Readout("|Z|")
-        self.r_phase = Readout("Phase")
-        for i, w in enumerate((self.r_ref, self.r_swr, self.r_peak, self.r_avg,
-                               self.r_dbm, self.r_rl, self.r_z, self.r_phase)):
-            grid.addWidget(w, i // 4, i % 4)
-        top.addLayout(grid)
-        outer.addLayout(top)
+        # HUD, bars, small read-outs
+        self.hud = Hud([("fwd", "Forward", 3.0), ("ref", "Reflected", 1.9), ("swr", "SWR", 1.9)])
+        self.hud.sample("fwd", "8888.8 W")
+        self.hud.sample("ref", "888.88 W")
 
-        line = QFrame()
-        line.setFrameShape(QFrame.Shape.HLine)
-        line.setFrameShadow(QFrame.Shadow.Sunken)
-        outer.addWidget(line)
-
-        self.bar_fwd = BarMeter("Forward", "W")
-        self.bar_ref = BarMeter("Reflected", "W", color=RED)
+        self.bar_fwd = BarMeter("Forward", "W", color=FORWARD_COLOR)
+        self.bar_ref = BarMeter("Reflected", "W", full=10.0, color=REFLECTED_COLOR)
         self.bar_swr = BarMeter("SWR", "", full=3.0, swr=True)
+        bars = QVBoxLayout()
+        bars.setSpacing(6)
         for b in (self.bar_fwd, self.bar_ref, self.bar_swr):
-            outer.addWidget(b)
+            bars.addWidget(b)
+        bars.addStretch(1)
+
+        self.r_peak = ReadoutBox("Peak")
+        self.r_avg = ReadoutBox("Avg")
+        self.r_dbm = ReadoutBox("Power", sample="88.8 dBm")
+        self.r_rl = ReadoutBox("RL", sample="88.8 dB")
+        self.r_z = ReadoutBox("|Z|", sample="888.8 Ω")
+        self.r_phase = ReadoutBox("Phase", sample="−88.8°")
+        boxes = QGridLayout()
+        boxes.setSpacing(4)
+        for i, w in enumerate((self.r_peak, self.r_avg, self.r_dbm, self.r_rl, self.r_z, self.r_phase)):
+            boxes.addWidget(w, i // 2, i % 2)
+        boxes.setRowStretch(3, 1)
+
+        mid = QHBoxLayout()
+        mid.setSpacing(10)
+        hud_col = QVBoxLayout()
+        hud_col.addWidget(self.hud)
+        hud_col.addStretch(1)
+        mid.addLayout(hud_col)
+        mid.addLayout(bars, 1)
+        mid.addLayout(boxes)
 
         self.chart = StripChart(self.settings.chart_seconds)
+
+        outer = QVBoxLayout(canvas)
+        outer.setContentsMargins(8, 8, 8, 8)
+        outer.setSpacing(10)
+        outer.addLayout(row)
+        outer.addLayout(mid)
         outer.addWidget(self.chart, 1)
-        self.setCentralWidget(central)
+        self.setCentralWidget(canvas)
 
         sb = self.statusBar()
-        self.st_state = QLabel()
+        self.st_msg = QLabel()
+        self.st_log = QLabel()
         self.st_tx = QLabel()
         self.st_rate = QLabel()
-        self.st_log = QLabel()
-        sb.addWidget(self.st_state, 1)
-        sb.addPermanentWidget(self.st_log)
-        sb.addPermanentWidget(self.st_tx)
-        sb.addPermanentWidget(self.st_rate)
-        self.resize(760, 560)
+        self.conn_label = QLabel()
+        sb.addWidget(self.st_msg, 1)
+        for w in (self.st_log, self.st_tx, self.st_rate, self.conn_label):
+            sb.addPermanentWidget(w)
+        self.resize(1000, 660)
 
     def _build_menus(self) -> None:
         mb = self.menuBar()
-        m = mb.addMenu("&Meter")
+        m = mb.addMenu("&Main")
         a = m.addAction("&Setup…", self.open_setup)
         a.setShortcut(QKeySequence("Ctrl+,"))
-        a = m.addAction("&Reconnect", self.reconnect)
-        a.setShortcut(QKeySequence("Ctrl+Shift+R"))
+        self.act_connect = m.addAction("Re&connect", self.start)
+        self.act_connect.setShortcut(QKeySequence("Ctrl+Shift+R"))
         m.addSeparator()
-        self.act_log = QAction("Record to &CSV…", self, checkable=True)
+        self.act_log = QAction("&Record to CSV…", self, checkable=True)
         self.act_log.setShortcut(QKeySequence("Ctrl+R"))
         self.act_log.toggled.connect(self.toggle_logging)
         m.addAction(self.act_log)
@@ -157,17 +164,17 @@ class MainWindow(QMainWindow):
         v = mb.addMenu("&View")
         g = QActionGroup(self)
         self.display_actions = {}
-        for key, text, sc in (("live", "&Live forward power", "Ctrl+1"),
-                              ("peak", "&Peak hold", "Ctrl+2"),
-                              ("average", "&Average", "Ctrl+3")):
-            a = QAction(f"Big readout: {text}", self, checkable=True)
+        for (key, _text, _tip), (label, sc) in zip(MODES, (("&Live forward power", "Ctrl+1"),
+                                                           ("&Peak hold", "Ctrl+2"),
+                                                           ("&Average", "Ctrl+3"))):
+            a = QAction(label, self, checkable=True)
             a.setShortcut(QKeySequence(sc))
             a.triggered.connect(lambda _=False, k=key: self.set_display(k))
             g.addAction(a)
             v.addAction(a)
             self.display_actions[key] = a
         v.addSeparator()
-        a = v.addAction("&Clear chart and peak", self.clear)
+        a = v.addAction("&Clear chart, peak and average", self.clear)
         a.setShortcut(QKeySequence("Ctrl+L"))
         self.act_top = QAction("Always on &top", self, checkable=True)
         self.act_top.toggled.connect(self.set_on_top)
@@ -181,21 +188,23 @@ class MainWindow(QMainWindow):
         self.tracker.peak_seconds = s.peak_seconds
         self.tracker.average_seconds = s.average_seconds
         self.chart.seconds = s.chart_seconds
-        self.display_actions[s.display].setChecked(True)
+        self.r_peak.setToolTip(f"Highest forward power in the last {s.peak_seconds:g} s (Main ▸ Setup)")
+        self.r_avg.setToolTip(f"Average forward power while transmitting, last {s.average_seconds:g} s "
+                              "(Main ▸ Setup)")
         self.set_display(s.display)
         self.act_top.setChecked(s.always_on_top)
+        self.setWindowTitle(s.describe())
 
     # ---- connection ---------------------------------------------------------
     def start(self) -> None:
         self.stop()
         self.tracker.reset()
-        self.st_state.setText(f"Connecting to {self.settings.describe()}…")
+        self._set_conn(None, f"Connecting to {self.settings.describe()} …")
         w = MeterWorker(self.settings, self)
         w.reading.connect(self.on_reading)
-        w.connected.connect(lambda d: self.st_state.setText(f"Connected: {d}"))
-        w.disconnected.connect(lambda why: self.st_state.setText(f"Not connected: {why}"))
-        w.no_data.connect(lambda: self.st_state.setText(
-            f"Connected to {self.settings.describe()}, but no data from the meter (is it on?)"))
+        w.connected.connect(lambda d: self._set_conn(True, f"Connected: {self.settings.describe()}"))
+        w.disconnected.connect(self._on_disconnected)
+        w.no_data.connect(lambda: self.st_msg.setText("No data from the meter — is it switched on?"))
         w.port_busy.connect(self.on_port_busy)
         self.worker = w
         w.start()
@@ -205,11 +214,25 @@ class MainWindow(QMainWindow):
             self.worker.stop()
             self.worker = None
 
-    def reconnect(self) -> None:
-        self.start()
+    def _set_conn(self, ok: bool | None, text: str) -> None:
+        if ok is None:
+            self.conn_label.setText(f"  {text}")
+            self.conn_label.setStyleSheet("")
+        elif ok:
+            self.conn_label.setText(f"  ● {text}")
+            self.conn_label.setStyleSheet(f"color: {OK_COLOR};")
+            self.st_msg.setText("")
+        else:
+            self.conn_label.setText("  ○ Not connected")
+            self.conn_label.setStyleSheet(f"color: {ERR_COLOR};")
+            self.st_msg.setText(text)
+
+    def _on_disconnected(self, why: str) -> None:
+        self._set_conn(False, why)
+        self._show_offline()
 
     def on_port_busy(self, device: str, who: str) -> None:
-        self.st_state.setText(f"{device} is in use by {who}")
+        self._set_conn(False, f"{device} is in use by {who}")
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Icon.Question)
         box.setWindowTitle("Serial port in use")
@@ -224,6 +247,7 @@ class MainWindow(QMainWindow):
             if not self.settings.net_port:
                 self.settings.net_port = DEFAULT_TCP_PORT
             self.settings.save()
+            self.setWindowTitle(self.settings.describe())
             self.start()
 
     # ---- readings -----------------------------------------------------------
@@ -240,56 +264,69 @@ class MainWindow(QMainWindow):
         self.bar_fwd.set_full(full)
         self.bar_ref.set_full(max(full / 10, 1))
 
+        on = r.forward_w > 0
         big = {"live": r.forward_w, "peak": m.peak_w, "average": m.average_w}[self.settings.display]
-        self.big_value.setText(f"{big:.1f} W" if big < 1000 else f"{big:.0f} W")
+        self.hud.set("fwd", fmt_watts(big), FORWARD_COLOR)
+        self.hud.set("ref", fmt_watts(m.reflected_w), REFLECTED_COLOR if on else OFFLINE)
+        self.hud.set("swr", f"{m.swr:.2f}" if on else "—", swr_color(m.swr) if on else OFFLINE)
         self.bar_fwd.set_value(r.forward_w, peak=m.peak_w, dim=m.holding)
         self.bar_ref.set_value(m.reflected_w, dim=m.holding)
-        self.bar_swr.set_value(m.swr if r.forward_w > 0 else 1.0, dim=m.holding)
+        self.bar_swr.set_value(m.swr if on else 1.0, dim=m.holding)
 
-        on = r.forward_w > 0
-        self.r_ref.set(f"{m.reflected_w:.2f} W")
-        self.r_swr.set(f"{m.swr:.2f}" if on else "—")
-        self.r_peak.set(f"{m.peak_w:.1f} W")
-        self.r_avg.set(f"{m.average_w:.1f} W")
+        self.r_peak.set(fmt_watts(m.peak_w), FORWARD_COLOR if m.peak_w > 0 else None)
+        self.r_avg.set(fmt_watts(m.average_w), FORWARD_COLOR if m.average_w > 0 else None)
         self.r_dbm.set(f"{r.dbm:.1f} dBm" if on else "—")
         rl = None if m.swr <= 1 else -20 * math.log10((m.swr - 1) / (m.swr + 1))
         self.r_rl.set(f"{rl:.1f} dB" if on and rl is not None else "—")
         live = m.transmitting
         self.r_z.set(f"{r.z_ohms:.1f} Ω" if live else "—")
         self.r_phase.set(f"{r.phase_deg:.1f}°" if live else "—")
+        self.title_box.set(r.callsign or "—")
 
         if m.transmitting:
-            self.st_tx.setText(" TX ")
-            self.st_tx.setStyleSheet(f"background: {RED.name()}; color: white; border-radius: 3px;")
+            self.st_tx.setText("  TX")
+            self.st_tx.setStyleSheet(f"color: {ERR_COLOR}; font-weight: bold;")
         elif m.holding:
-            self.st_tx.setText(" HOLD ")
-            self.st_tx.setStyleSheet(f"background: {BLUE.name()}; color: white; border-radius: 3px;")
+            self.st_tx.setText("  HOLD")
+            self.st_tx.setStyleSheet("color: #2f6d8a; font-weight: bold;")
         else:
             self.st_tx.setText("")
-            self.st_tx.setStyleSheet("")
-        self.st_rate.setText(f"{len(self._rx_times) / 2:.0f}/s")
+        self.st_rate.setText(f"  {len(self._rx_times) / 2:.0f}/s")
 
         if self.log_writer is not None and (on or not self.settings.log_tx_only):
             self.log_writer.writerow(csv_row(m))
             self.log_file.flush()
             self.log_rows += 1
-            self.st_log.setText(f"● REC {self.log_rows}")
+            self.st_log.setText(f"  ● REC {self.log_rows}")
+
+    def _show_offline(self) -> None:
+        for key in ("fwd", "ref", "swr"):
+            self.hud.set(key, "—", OFFLINE)
+        for b in (self.bar_fwd, self.bar_ref, self.bar_swr):
+            b.set_offline()
+        for w in (self.r_peak, self.r_avg, self.r_dbm, self.r_rl, self.r_z, self.r_phase):
+            w.set("—", OFFLINE)
+        self.st_tx.setText("")
+        self.st_rate.setText("")
 
     def _check_stale(self) -> None:
-        now = time.monotonic()
-        if self._rx_times and now - self._rx_times[-1] > 2.0:
+        if self._rx_times and time.monotonic() - self._rx_times[-1] > 2.0:
             self._rx_times.clear()
-            self.st_rate.setText("0/s")
-            self.big_value.setText("—")
-            self.st_tx.setText("")
-            self.st_tx.setStyleSheet("")
+            self._show_offline()
 
     # ---- actions ------------------------------------------------------------
     def set_display(self, key: str) -> None:
         self.settings.display = key
-        self.big_caption.setText(DISPLAY_LABELS[key] + (
-            f" ({self.settings.peak_seconds:g} s)" if key == "peak" else
-            f" ({self.settings.average_seconds:g} s)" if key == "average" else ""))
+        self.mode_buttons[key].setChecked(True)
+        self.display_actions[key].setChecked(True)
+        label = {"live": "Forward",
+                 "peak": f"Forward · peak {self.settings.peak_seconds:g} s",
+                 "average": f"Forward · average {self.settings.average_seconds:g} s"}[key]
+        value, color = self.hud.rows[0][3], self.hud.rows[0][4]
+        if self.last is not None and color != OFFLINE:
+            m = self.last
+            value = fmt_watts({"live": m.forward_w, "peak": m.peak_w, "average": m.average_w}[key])
+        self.hud.set("fwd", value, color, label=label)
 
     def clear(self) -> None:
         self.tracker.reset()
@@ -303,40 +340,42 @@ class MainWindow(QMainWindow):
     def open_setup(self) -> None:
         d = SetupDialog(self.settings, self)
         if d.exec():
-            old = (self.settings.connection, self.settings.serial_device, self.settings.baud_rate,
-                   self.settings.net_host, self.settings.net_port)
+            key = lambda s: (s.connection, s.serial_device, s.baud_rate, s.net_host, s.net_port)  # noqa: E731
+            old = key(self.settings)
             self.settings = d.result_settings()
             self.settings.save()
             self._apply_settings()
-            new = (self.settings.connection, self.settings.serial_device, self.settings.baud_rate,
-                   self.settings.net_host, self.settings.net_port)
-            if new != old:
+            if key(self.settings) != old:
                 self.start()
 
     def toggle_logging(self, on: bool) -> None:
+        self.rec_button.setChecked(on)
         if not on:
             if self.log_file:
                 self.log_file.close()
             self.log_file = self.log_writer = None
             self.st_log.setText("")
             return
+        if self.log_file:
+            return
         start = self.settings.log_file or os.path.join(os.path.expanduser("~"), "power-log.csv")
         path, _ = QFileDialog.getSaveFileName(self, "Record readings to", start, "CSV files (*.csv)",
                                               options=QFileDialog.Option.DontConfirmOverwrite)
-        if not path:
-            self.act_log.setChecked(False)
-            return
-        try:
-            f = open(path, "a", newline="")
-        except OSError as e:
-            QMessageBox.warning(self, "Cannot record", str(e))
+        f = None
+        if path:
+            try:
+                f = open(path, "a", newline="")
+            except OSError as e:
+                QMessageBox.warning(self, "Cannot record", str(e))
+        if f is None:
             self.act_log.setChecked(False)
             return
         self.settings.log_file = path
         self.log_file, self.log_writer, self.log_rows = f, csv.writer(f), 0
         if f.tell() == 0:
             self.log_writer.writerow(CSV_HEADER)
-        self.st_log.setText("● REC 0")
+        self.st_log.setText("  ● REC 0")
+        self.st_log.setStyleSheet(f"color: {ERR_COLOR};")
         self.st_log.setToolTip(f"Appending to {path}")
 
     def about(self) -> None:
@@ -351,6 +390,14 @@ class MainWindow(QMainWindow):
             self.log_file.close()
         self.settings.save()
         super().closeEvent(ev)
+
+
+def fmt_watts(w: float) -> str:
+    if w >= 1000:
+        return f"{w:.0f} W"
+    if w >= 100:
+        return f"{w:.1f} W"
+    return f"{w:.2f} W" if 0 < w < 10 else f"{w:.1f} W"
 
 
 def main(argv: list[str] | None = None) -> int:

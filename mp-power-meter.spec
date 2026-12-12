@@ -2,7 +2,7 @@
 %{!?_unitdir:%global _unitdir %{_prefix}/lib/systemd/system}
 
 Name:           mp-power-meter
-Version:        0.1.0
+Version:        0.1.1
 Release:        1%{?dist}
 Summary:        RF power and SWR from a TelePost LP-100A wattmeter
 License:        GPL-3.0-or-later
@@ -71,5 +71,10 @@ make install DESTDIR=%{buildroot} PREFIX=%{_prefix} SYSCONFDIR=%{_sysconfdir} \
 %config(noreplace) %{_sysconfdir}/default/mp-power-meterd
 
 %changelog
+* Fri Dec 11 2026 Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com> - 0.1.1-1
+- New look matching MP Rotor Control: dark canvas, translucent rounded panels, big orange/cyan read-outs, pill buttons and preset-style read-out boxes.
+- Live / Peak / Avg buttons choose the big forward-power read-out; Clear and Rec buttons beside them (Rec turns red while recording to CSV).
+- The strip chart has rotor-style dashed grid lines and a filled forward-power trace.
+- The Meter menu is now Main, as in MP Rotor Control; the status bar shows Connected / Not connected in green or red.
 * Fri Dec 11 2026 Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com> - 0.1.0-1
 - First release: mp-power-meterd shares an LP-100A over TCP (raw protocol passthrough, daemon-side polling); Qt6 window and command-line client reading the meter directly or through the daemon; CSV logging.

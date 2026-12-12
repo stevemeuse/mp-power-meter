@@ -9,6 +9,8 @@ Software for the **TelePost LP-100A** digital vector RF wattmeter on Linux:
   and CSV recording.
 - **`mp-power-meter-cli`**: the same readings in a terminal or script.
 
+![MP Power Meter main window](images/main-window.png)
+
 The window and the CLI can talk to the meter **directly** on its serial port,
 or **through the daemon**. If you pick the serial port while the daemon owns
 it, they tell you and offer to connect through the daemon instead.
@@ -22,7 +24,7 @@ mp-power-meterd -d /dev/serial/by-id/usb-...-port0
 # Elsewhere on the LAN
 mp-power-meter-cli -H shack-pc watch
 mp-power-meter-cli -H shack-pc log power.csv --tx-only
-mp-power-meter                 # then Meter > Setup to pick the daemon's host
+mp-power-meter                 # then Main > Setup to pick the daemon's host
 ```
 
 ### Running the daemon as a service
