@@ -1,3 +1,11 @@
+mp-power-meter (0.1.7) unstable; urgency=medium
+
+  * The CLI, --json and CSV show the meter's power range (High, Mid, Low)
+    and SWR alarm set point.
+  * The docs say plainly that only the TelePost LP-100A is supported.
+
+ -- Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com>  Tue, 15 Dec 2026 15:21:05 -0500
+
 mp-power-meter (0.1.6) unstable; urgency=medium
 
   * The status bar in the Full and Meter only layouts is dark to match the
