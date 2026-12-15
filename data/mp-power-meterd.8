@@ -17,6 +17,12 @@ of 'P' (poll) bytes is dropped, because the daemon is already polling.
 If the serial port is missing or the meter stops answering, the daemon keeps
 running and retries; clients stay connected and data resumes when the meter
 returns.
+.SH SUPPORTED METERS
+Only the TelePost LP-100A. The LP-100, LP-500 and LP-700 don't work.
+Early LP-100A firmware used a slower baud rate (38400 before 1.2.0.0, 19200
+before 1.0.3); use \fB\-b\fR for one (untested). The meter's protocol doesn't identify
+its model, so anything that answers a 'P' with a well-formed record is treated
+as an LP-100A.
 .SH OPTIONS
 .TP
 .BR \-d ", " \-\-device " " \fIDEVICE\fR

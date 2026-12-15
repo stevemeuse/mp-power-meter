@@ -22,6 +22,12 @@ does the same from a terminal or script. By default both connect to
 .BR mp-power-meterd (8)
 on localhost. If you choose the serial port directly while the daemon owns it,
 they say so and offer to connect through the daemon instead.
+.SH SUPPORTED METERS
+Only the TelePost LP-100A. The LP-100, LP-500 and LP-700 don't work.
+Early LP-100A firmware used a slower baud rate (38400 before 1.2.0.0, 19200
+before 1.0.3); use \fB\-b\fR for one (untested). The meter's protocol doesn't identify
+its model, so anything that answers a 'P' with a well-formed record is treated
+as an LP-100A.
 .SH CLI OPTIONS
 .TP
 .BR \-s ", " \-\-serial " " \fIDEVICE\fR

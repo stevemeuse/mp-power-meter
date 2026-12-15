@@ -32,6 +32,24 @@ The window and the CLI can talk to the meter **directly** on its serial port,
 or **through the daemon**. If you pick the serial port while the daemon owns
 it, they tell you and offer to connect through the daemon instead.
 
+## Supported meters
+
+**Only the TelePost LP-100A.** Other TelePost meters don't work with this
+software:
+
+- The **LP-500** and **LP-700** station monitors don't have a serial port.
+  They connect over USB as a HID device (`/dev/hidraw*`) and send 64-byte
+  binary reports, not the LP-100A's text records.
+- The original **LP-100** isn't supported either.
+
+Early LP-100A firmware used a slower baud rate: 38400 before 1.2.0.0, and
+19200 before 1.0.3. The default is 115200, the speed of current firmware; use
+`-b` for an older one (untested).
+
+The LP-100A's protocol doesn't identify the meter's model or firmware, so
+the software can't check what it's talking to. Anything that answers a `P`
+with a well-formed record is treated as an LP-100A.
+
 ## Quick start
 
 ```sh
