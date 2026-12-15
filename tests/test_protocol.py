@@ -43,6 +43,15 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(r.dbm, -0.3)
         self.assertEqual(r.callsign, "N1JFU")
         self.assertEqual((r.field3, r.field5, r.field6), ("1", "2", "1"))
+        self.assertEqual((r.swr_alarm, r.power_range), ("1.5", "Low"))
+
+    def test_alarm_and_range(self):
+        self.assertEqual(parse(TX_16W).power_range, "Mid")
+        r = parse(IDLE.replace(b",1,N1JFU ,2,", b",0,N1JFU ,0,"))
+        self.assertEqual((r.swr_alarm, r.power_range), ("Off", "High"))
+        r = parse(IDLE.replace(b",1,N1JFU ,2,", b",5,N1JFU ,7,"))
+        self.assertEqual((r.swr_alarm, r.power_range), ("User", "? (7)"))
+        self.assertEqual(r.as_dict()["swr_alarm"], "User")
         self.assertEqual(r.reflected_w, 0.0)
         self.assertIsNone(r.return_loss_db)
 

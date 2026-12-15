@@ -63,7 +63,9 @@ def cmd_read(src, args) -> int:
     else:
         print(f"forward  {r.forward_w:.2f} W\nreflected {r.reflected_w:.2f} W\nSWR      {r.swr:.2f}\n"
               f"power    {r.dbm:.1f} dBm\n|Z|      {r.z_ohms:.1f} ohms\nphase    {r.phase_deg:.1f} deg\n"
-              f"pk/avg   {r.mode_label}")
+              f"pk/avg   {r.mode_label}\n"
+              f"range    {r.power_range}\n"
+              f"alarm    SWR {r.swr_alarm}")
     return 0
 
 

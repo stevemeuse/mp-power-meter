@@ -112,7 +112,8 @@ class Tracker:
 
 
 CSV_HEADER = ["time", "forward_w", "reflected_w", "swr", "dbm", "z_ohms", "phase_deg",
-              "peak_w", "average_w", "holding", "field3", "field5", "field6", "peak_avg_tune"]
+              "peak_w", "average_w", "holding", "field3", "field5", "field6", "peak_avg_tune",
+              "power_range", "swr_alarm"]
 
 
 def csv_row(m: Measurement) -> list[str]:
@@ -122,4 +123,5 @@ def csv_row(m: Measurement) -> list[str]:
     return [ts, f"{m.forward_w:.2f}", f"{m.reflected_w:.3f}", f"{m.swr:.2f}",
             f"{r.dbm:.1f}" if m.power_known else "",
             f"{r.z_ohms:.1f}", f"{r.phase_deg:.1f}", f"{m.peak_w:.2f}", f"{m.average_w:.2f}",
-            "1" if m.holding else "0", r.field3, r.field5, r.field6, r.mode_name]
+            "1" if m.holding else "0", r.field3, r.field5, r.field6, r.mode_name,
+            r.power_range, r.swr_alarm]

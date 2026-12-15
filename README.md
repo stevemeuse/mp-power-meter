@@ -88,9 +88,9 @@ produces one 43-byte record starting with `;` and **no line terminator**:
 | 0 | Forward power, W | The meter holds its displayed peak for ~1.5 s after the carrier drops |
 | 1 | \|Z\|, Ω | Meaningless with no RF |
 | 2 | Phase, ° | Meaningless with no RF |
-| 3 | Unknown | Always `1` so far |
+| 3 | SWR alarm set point | `0` = Off, `1` = 1.5, `2` = 2.0, `3` = 2.5, `4` = 3.0, `5` = User |
 | 4 | Callsign | Padded to 6 characters |
-| 5 | Unknown | `2` at idle and low power, `1` above ~15 W (auto power range?) |
+| 5 | Power range | `0` = High, `1` = Mid, `2` = Low. The meter picks it: `2` at idle and low power, `1` above ~15 W here. The ranges' ceilings in watts are set on the meter and aren't reported |
 | 6 | Peak/Average/Tune Up | The meter's Peak/Average/Tune Up button: `0` = **w** (Average), `1` = **W** (Peak), `2` = **T** (Tune Up) |
 | 7 | Power, dBm | |
 | 8 | SWR | Drops to 1.00 as soon as RF stops, even while field 0 is still holding |
@@ -124,5 +124,7 @@ Requires Python 3.10+, PyQt6 and pyserial.
 
 ## To do
 
-- Identify fields 3 and 5 (capture while pressing the meter's buttons).
-- Meter control (mode, range, alarm) once the LP-100A's commands are known.
+- Meter control. Besides `P`, the meter takes three one-byte commands, each a
+  step with no reply (the next record shows the result): `A` steps the SWR
+  alarm set point, `M` steps the mode / power range, and `F` steps
+  Peak/Average/Tune Up.

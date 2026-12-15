@@ -11,9 +11,12 @@ Fields after the leading ``;`` (comma separated):
                               for ~1.5 s after the carrier drops)
     1  |Z|, ohms             (meaningless with no RF)
     2  phase, degrees        (meaningless with no RF)
-    3  unknown, always 1 so far (alarm set-point index?)
+    3  SWR alarm set point: 0 = Off, 1 = 1.5, 2 = 2.0, 3 = 2.5, 4 = 3.0,
+       5 = User; see SWR_ALARMS. (The meter's 'A' command steps through them.)
     4  callsign, space padded to 6
-    5  unknown: 2 at idle / low power, 1 above ~15 W (auto power range?)
+    5  power range: 0 = High, 1 = Mid, 2 = Low; see POWER_RANGES. The meter
+       picks it itself (2 at idle and low power, 1 above ~15 W here). The
+       ranges' ceilings in watts are set on the meter and aren't reported.
     6  the meter's Peak/Average/Tune Up button: 0 = "w" (Average), 1 = "W"
        (Peak), 2 = "T" (Tune Up), the letter the meter shows; see METER_MODES.
        (The meter's other button, power <-> Z/R/PH/X screen, is not reported.)
@@ -21,7 +24,8 @@ Fields after the leading ``;`` (comma separated):
     8  SWR                   (drops to 1.00 as soon as RF stops, even while
                               field 0 is still holding)
 
-Fields 3 and 5 are kept raw until they are identified.
+Fields 3 and 5 are named from the TelePost manual (LP-100A Operations
+Manual, pp. 20-21) and AetherSDR's capture from a real LP-100A.
 """
 
 from __future__ import annotations
@@ -41,6 +45,12 @@ METER_MODES = {
     "1": ("W", "Peak"),
     "2": ("T", "Tune Up"),
 }
+
+# Field 3 -> SWR alarm set point.
+SWR_ALARMS = {"0": "Off", "1": "1.5", "2": "2.0", "3": "2.5", "4": "3.0", "5": "User"}
+
+# Field 5 -> power range.
+POWER_RANGES = {"0": "High", "1": "Mid", "2": "Low"}
 
 
 def mode_label(code: str) -> str:
@@ -89,6 +99,16 @@ class Reading:
         return mode_label(self.field6)
 
     @property
+    def swr_alarm(self) -> str:
+        """The SWR alarm set point (field 3), e.g. "1.5" or "Off" ("? (7)" if unknown)."""
+        return SWR_ALARMS.get(self.field3, f"? ({self.field3})")
+
+    @property
+    def power_range(self) -> str:
+        """The meter's power range (field 5): "High", "Mid" or "Low" ("? (7)" if unknown)."""
+        return POWER_RANGES.get(self.field5, f"? ({self.field5})")
+
+    @property
     def r_ohms(self) -> float:
         """Resistance, |Z| cos(phase)."""
         return self.z_ohms * math.cos(math.radians(self.phase_deg))
@@ -126,6 +146,8 @@ class Reading:
             "return_loss_db": None if self.return_loss_db is None else round(self.return_loss_db, 2),
             "callsign": self.callsign,
             "peak_avg_tune": self.mode_name,
+            "swr_alarm": self.swr_alarm,
+            "power_range": self.power_range,
             "field3": self.field3,
             "field5": self.field5,
             "field6": self.field6,
