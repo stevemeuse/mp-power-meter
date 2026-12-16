@@ -21,6 +21,7 @@ from .stats import CSV_HEADER, Measurement, Tracker, csv_row
 from .style import (BAD_COLOR, BG_COLOR, DIM_TEXT, FORWARD_COLOR, GOOD_COLOR, OFFLINE, REC_COLOR,
                     REFLECTED_COLOR, TEXT_COLOR, WARN_COLOR, Hud, PillButton, ReadoutBox,
                     swr_color)
+from .theme import THEMES, ThemeManager
 from .widgets import BarMeter, StripChart
 from .worker import MeterWorker
 
@@ -42,9 +43,10 @@ ERR_COLOR = BAD_COLOR.name()
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, theme: ThemeManager | None = None):
         super().__init__()
         self.settings = settings
+        self.theme = theme
         self.tracker = Tracker(settings.peak_seconds, settings.average_seconds)
         self.worker: MeterWorker | None = None
         self.last: Measurement | None = None
@@ -227,6 +229,16 @@ class MainWindow(QMainWindow):
         self.act_top = QAction("Always on &top", self, checkable=True)
         self.act_top.toggled.connect(self.set_on_top)
         v.addAction(self.act_top)
+        v.addSeparator()
+        t = v.addMenu("T&heme")
+        tg = QActionGroup(self)
+        self.theme_actions = {}
+        for key, label in THEMES:
+            a = QAction(label, self, checkable=True)
+            a.triggered.connect(lambda _=False, k=key: self.set_theme(k))
+            tg.addAction(a)
+            t.addAction(a)
+            self.theme_actions[key] = a
 
         h = mb.addMenu("&Help")
         h.addAction("&About", self.about)
@@ -344,6 +356,7 @@ class MainWindow(QMainWindow):
                               "(Main ▸ Setup)")
         self.set_display(s.display)
         self.act_top.setChecked(s.always_on_top)
+        self.set_theme(s.theme)
         self.setWindowTitle(s.describe())
         if getattr(self, "_layout", None) != s.layout:
             self.set_layout(s.layout)
@@ -596,6 +609,22 @@ class MainWindow(QMainWindow):
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, on)
         self.show()
 
+    def set_theme(self, key: str) -> None:
+        """Light, dark or follow the desktop, for the menus, dialogs and title bar."""
+        if key not in self.theme_actions:
+            key = "system"
+        self.settings.theme = key
+        self.theme_actions[key].setChecked(True)
+        if self.theme is not None and self.theme.mode != key:
+            self.theme.set_mode(key)
+
+    def _file_dialog_options(self) -> QFileDialog.Option:
+        """The desktop's own file dialog doesn't follow our theme: use Qt's
+        when the window doesn't look like the desktop."""
+        if self.theme is not None and not self.theme.follows_desktop():
+            return QFileDialog.Option.DontUseNativeDialog
+        return QFileDialog.Option(0)
+
     def open_setup(self) -> None:
         d = SetupDialog(self.settings, self)
         if d.exec():
@@ -623,7 +652,8 @@ class MainWindow(QMainWindow):
         else:
             start = self.settings.log_file or os.path.join(os.path.expanduser("~"), "power-log.csv")
             path, _ = QFileDialog.getSaveFileName(self, "Record readings to", start, "CSV files (*.csv)",
-                                                  options=QFileDialog.Option.DontConfirmOverwrite)
+                                                  options=QFileDialog.Option.DontConfirmOverwrite
+                                                  | self._file_dialog_options())
         f = None
         if path:
             try:
@@ -677,7 +707,9 @@ def main(argv: list[str] | None = None) -> int:
     app.setDesktopFileName("mp-power-meter")
     app.setWindowIcon(QIcon.fromTheme("mp-power-meter"))
     settings = Settings.load()
-    w = MainWindow(settings)
+    theme = ThemeManager(app)
+    theme.set_mode(settings.theme)
+    w = MainWindow(settings, theme)
     w.restore_session()
     w.show()
     w.start()

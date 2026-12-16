@@ -14,6 +14,8 @@ Software for the **TelePost LP-100A** digital vector RF wattmeter on Linux:
   The **Alarm off** button (Full and Meter only) turns the meter's SWR alarm
   off and turns soft red while it's off; click it again to turn the alarm
   back on at the set point it had before.
+  View ▸ Theme (or Main ▸ Setup) picks System, Light or Dark for the menus,
+  dialogs and title bar; System follows the desktop's light/dark setting.
   Like MP Rotor Control it picks up where you left off: window position and
   size, layout and settings, the last minute or so of chart data, and CSV
   recording if it was on when you quit.

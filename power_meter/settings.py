@@ -30,6 +30,7 @@ class Settings:
     log_tx_only: bool = True
     recording: bool = False              # was recording at quit: resume at start-up
     always_on_top: bool = False
+    theme: str = "system"                # menus, dialogs, title bar: "system" | "light" | "dark"
     swr_alarm_restore: str = "1"         # field 3 the Alarm off button turns the alarm back on to
     window_geometry: str = ""            # base64 QMainWindow.saveGeometry(), as in rotor
 

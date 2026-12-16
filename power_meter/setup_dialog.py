@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (QButtonGroup, QComboBox, QDialog, QDialogButtonBox,
 
 from .serialports import list_serial_ports
 from .settings import BAUD_RATES, FULL_SCALES, Settings
+from .theme import THEMES
 
 
 class SetupDialog(QDialog):
@@ -84,6 +85,12 @@ class SetupDialog(QDialog):
         fl.addRow("Average window", self.avg)
         fl.addRow("Power full scale", self.scale)
         fl.addRow("Chart length", self.chart)
+        self.theme = QComboBox()
+        for key, label in THEMES:
+            self.theme.addItem(label.replace("&", ""), key)
+        self.theme.setCurrentIndex(max(self.theme.findData(self._s.theme), 0))
+        self.theme.setToolTip("Menus, dialogs and title bar. System follows the desktop's setting.")
+        fl.addRow("Theme", self.theme)
 
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         bb.accepted.connect(self.accept)
@@ -118,4 +125,5 @@ class SetupDialog(QDialog):
         s.average_seconds = self.avg.value()
         s.full_scale_w = self.scale.currentData()
         s.chart_seconds = self.chart.currentData()
+        s.theme = self.theme.currentData()
         return s
