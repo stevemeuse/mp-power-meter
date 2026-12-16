@@ -7,13 +7,14 @@ import math
 import os
 import sys
 import time
+from pathlib import Path
 
 from PyQt6.QtCore import QByteArray, QSettings, QSize, Qt, QTimer
 from PyQt6.QtGui import QAction, QActionGroup, QIcon, QKeySequence, QPalette
 from PyQt6.QtWidgets import (QApplication, QButtonGroup, QFileDialog, QGridLayout, QHBoxLayout,
                              QLabel, QMainWindow, QMenu, QMessageBox, QVBoxLayout, QWidget)
 
-from . import DEFAULT_TCP_PORT, __version__, session
+from . import DEFAULT_TCP_PORT, __author__, __url__, __version__, session
 from .protocol import SWR_ALARMS, Reading
 from .settings import Settings, auto_scale
 from .setup_dialog import SetupDialog
@@ -26,6 +27,7 @@ from .widgets import BarMeter, StripChart
 from .worker import MeterWorker
 
 APP_NAME = "MP Power Meter"
+ROOT = Path(__file__).resolve().parent.parent
 MODES = (("live", "Live", "Big read-out: live forward power (Ctrl+1)"),
          ("peak", "Peak", "Big read-out: peak forward power over the peak window (Ctrl+2)"),
          ("average", "Avg", "Big read-out: average forward power while transmitting (Ctrl+3)"))
@@ -678,10 +680,16 @@ class MainWindow(QMainWindow):
         self.st_log.setToolTip(f"Appending to {path}")
 
     def about(self) -> None:
-        QMessageBox.about(self, f"About {APP_NAME}",
-                          f"<b>{APP_NAME}</b> {__version__}<p>Forward and reflected power, SWR and "
-                          "logging for the TelePost LP-100A wattmeter, directly on its serial "
-                          "port or through mp-power-meterd.</p>")
+        QMessageBox.about(
+            self, f"About {APP_NAME}",
+            f"<h3>{APP_NAME} {__version__}</h3>"
+            "<p><i>MP stands for Meat Proxy.</i></p>"
+            "<p>Forward and reflected power, SWR and logging for the TelePost LP-100A "
+            "wattmeter, directly on its serial port or through mp-power-meterd.</p>"
+            f"<p>By {__author__}</p>"
+            f'<p><a href="{__url__}">{__url__}</a><br>'
+            f'Report problems: <a href="{__url__}/issues">GitHub issues</a></p>'
+            "<p>License: GNU GPL v3 or later.</p>")
 
     def closeEvent(self, ev) -> None:
         self.stop()
@@ -702,10 +710,14 @@ def fmt_watts(w: float) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     app = QApplication(sys.argv if argv is None else argv)
+    app.setOrganizationName("mp-power-meter")
     app.setApplicationName("mp-power-meter")
     app.setApplicationDisplayName(APP_NAME)
     app.setDesktopFileName("mp-power-meter")
-    app.setWindowIcon(QIcon.fromTheme("mp-power-meter"))
+    icon = QIcon.fromTheme("mp-power-meter")
+    if icon.isNull():                    # running from the source tree, not installed
+        icon = QIcon(str(ROOT / "data" / "mp-power-meter.svg"))
+    app.setWindowIcon(icon)
     settings = Settings.load()
     theme = ThemeManager(app)
     theme.set_mode(settings.theme)

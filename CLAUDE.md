@@ -6,8 +6,8 @@ and release. This file only adds what is specific to this repo.
 
 ## Commands
 
-- Run from source: `python3 -m power_meter` (GUI), `python3 -m power_meter --daemon`,
-  `python3 -m power_meter --cli`
+- Run from source: `./mp-power-meter` or `make run` (GUI); `./mp-power-meter --daemon ...`,
+  `./mp-power-meter --cli ...`
 - Fake meter for trying it without hardware: `python3 -m tests.fake_meter` (prints a
   pseudo-terminal device to use)
 - Tests: `make test`
@@ -37,15 +37,10 @@ and release. This file only adds what is specific to this repo.
 
 When working in these areas, move them to the style guide's pattern; don't copy them.
 
-1. **About box** is minimal: add the "Meat Proxy" line, author, URL, issues link and
-   licence (see the template). `__init__.py` needs `__author__` and `__url__`.
-2. **Help menu** has only About: add a User guide (F1) backed by `docs/USER_GUIDE.md`
+1. **Help menu** has only About: add a User guide (F1) backed by `docs/USER_GUIDE.md`
    (installed by the Makefile).
-3. **Window icon** uses only `QIcon.fromTheme()`; add the source-tree SVG fallback.
-4. **No run-from-source launcher** `./mp-power-meter` and no `make run` target.
-5. **GUI `--help`** isn't handled (`__main__.py` only knows `--version`, `--cli`, `--daemon`).
-6. **Test set-up** is in `tests/qt_helper.py` rather than `tests/__init__.py`; fine, but
+2. **Test set-up** is in `tests/qt_helper.py` rather than `tests/__init__.py`; fine, but
    every GUI test must import it first.
-7. **`style.py` has drifted** from mp-rig-display's copy: this one has
+3. **`style.py` has drifted** from mp-rig-display's copy: this one has
    `PillButton.set_highlight` and the `Hud` alarm dot; rig-display's has
    `PillButton.set_compact`. Merge them in mp-common, not here.

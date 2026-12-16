@@ -8,12 +8,15 @@ UNITDIR    ?= $(PREFIX)/lib/systemd/system
 DESTDIR    ?=
 PYTHON     ?= /usr/bin/python3
 APPDIR      = $(PREFIX)/share/$(NAME)
-DISTFILES   = Makefile README.md LICENSE $(NAME).spec power_meter tests data debian .github images
+DISTFILES   = Makefile README.md LICENSE $(NAME) $(NAME).spec power_meter tests data debian .github images
 
-.PHONY: all install uninstall test dist deb rpm clean
+.PHONY: all run install uninstall test dist deb rpm clean
 
 all:
 	@:
+
+run:
+	$(PYTHON) -m power_meter
 
 define launcher
 	sed -e 's|@PYTHON@|$(PYTHON)|' -e 's|@APPDIR@|$(APPDIR)|' -e 's|@MODULE@|$(2)|' \
