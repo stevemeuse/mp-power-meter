@@ -24,6 +24,16 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.11" date="2026-12-16">
+      <description>
+        <ul>
+          <li>New user guide: Help &gt; User guide (F1).</li>
+          <li>The About box now gives the author, the project page and where to report problems.</li>
+          <li>mp-power-meter --help lists the options.</li>
+          <li>The window icon now also shows when running from the source tree.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.10" date="2026-12-16"/>
     <release version="0.1.9" date="2026-12-16"/>
     <release version="0.1.8" date="2026-12-15"/>
