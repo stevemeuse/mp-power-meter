@@ -2,7 +2,7 @@
 %{!?_unitdir:%global _unitdir %{_prefix}/lib/systemd/system}
 
 Name:           mp-power-meter
-Version:        0.1.7
+Version:        0.1.8
 Release:        1%{?dist}
 Summary:        RF power and SWR from a TelePost LP-100A wattmeter
 License:        GPL-3.0-or-later
@@ -71,6 +71,8 @@ make install DESTDIR=%{buildroot} PREFIX=%{_prefix} SYSCONFDIR=%{_sysconfdir} \
 %config(noreplace) %{_sysconfdir}/default/mp-power-meterd
 
 %changelog
+* Tue Dec 15 2026 Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com> - 0.1.8-1
+- New Alarm off button (Full and Meter only layouts) turns the meter's SWR alarm off.
 * Tue Dec 15 2026 Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com> - 0.1.7-1
 - The CLI, --json and CSV show the meter's power range (High, Mid, Low) and SWR alarm set point.
 - The docs say plainly that only the TelePost LP-100A is supported.

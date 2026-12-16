@@ -1,3 +1,10 @@
+mp-power-meter (0.1.8) unstable; urgency=medium
+
+  * New Alarm off button (Full and Meter only layouts) turns the meter's
+    SWR alarm off.
+
+ -- Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com>  Tue, 15 Dec 2026 22:06:08 -0500
+
 mp-power-meter (0.1.7) unstable; urgency=medium
 
   * The CLI, --json and CSV show the meter's power range (High, Mid, Low)
