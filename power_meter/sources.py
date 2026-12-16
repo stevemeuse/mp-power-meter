@@ -64,6 +64,10 @@ class MeterSource:
         """Return the next reading, or None if none arrived within ``timeout``."""
         raise NotImplementedError
 
+    def send(self, data: bytes) -> None:
+        """Send a command to the meter (such as ALARM_STEP)."""
+        raise NotImplementedError
+
     def close(self) -> None:
         raise NotImplementedError
 
@@ -124,6 +128,16 @@ class SerialMeter(MeterSource):
         except OSError as e:  # serial.SerialException is an OSError too
             raise MeterError(f"{self.device}: {e}") from e
         return None
+
+    def send(self, data: bytes) -> None:
+        if self._ser is None:
+            raise MeterError("not open")
+        try:
+            self._ser.write(data)
+        except OSError as e:
+            raise MeterError(f"{self.device}: {e}") from e
+        # Give the meter a poll interval to act on it before the next poll.
+        self._last_poll = time.monotonic()
 
     def close(self) -> None:
         if self._ser is not None:
@@ -186,6 +200,12 @@ class NetworkMeter(MeterSource):
                 raise MeterError(f"{self.description}: connection closed by the daemon")
             self._last_rx = time.monotonic()
             self._pending.extend(self._framer.feed(data))
+
+    def send(self, data: bytes) -> None:
+        """The daemon passes it to the meter between polls."""
+        if self._sock is None:
+            raise MeterError("not connected")
+        self._send(data)
 
     def _send(self, data: bytes) -> None:
         try:

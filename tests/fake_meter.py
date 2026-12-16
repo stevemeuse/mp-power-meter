@@ -36,6 +36,7 @@ class FakeMeter(threading.Thread):
         self.answer = answer
         self.received = bytearray()
         self.polls = 0
+        self.alarm = "1"          # field 3, the SWR alarm set point; 'A' steps it 0..5 and round
         self._halt = threading.Event()
         self._t0 = time.monotonic()
 
@@ -58,7 +59,9 @@ class FakeMeter(threading.Thread):
                     if self.answer:
                         fwd = self.power(time.monotonic() - self._t0)
                         swr = 1.23 if fwd > 0 else 1.00
-                        os.write(self.master, record(fwd, swr=swr))
+                        os.write(self.master, record(fwd, swr=swr, f3=self.alarm))
+                elif b == ord("A"):
+                    self.alarm = str((int(self.alarm) + 1) % 6)
 
     def stop(self) -> None:
         self._halt.set()

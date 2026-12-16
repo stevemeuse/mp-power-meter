@@ -34,6 +34,7 @@ import math
 from dataclasses import dataclass, field
 
 POLL = b"P"
+ALARM_STEP = b"A"           # steps the SWR alarm set point (field 3); no reply
 START = b";"
 RECORD_LEN = 43
 NUM_FIELDS = 9
@@ -223,3 +224,39 @@ class Framer:
         rest = bytes(self._buf)
         self._buf.clear()
         return rest
+
+
+class AlarmOff:
+    """Turns the SWR alarm off by pressing ``A`` until field 3 reads ``0``.
+
+    The meter has no "set the alarm" command, only ``A``, which steps the set
+    point and sends no reply. So each press waits for field 3 to change before
+    the next. Feed it every reading's field 3 through :meth:`step`.
+    """
+
+    MAX_PRESSES = 2 * len(SWR_ALARMS)    # a full lap and then some
+    SETTLE = 1.5                         # seconds for a press to show in the records
+
+    def __init__(self) -> None:
+        self.presses = 0
+        self._sent_at: float | None = None
+        self._from = ""
+
+    def step(self, field3: str, now: float) -> str:
+        """'press' (send ALARM_STEP now), 'wait', 'done', or 'failed'."""
+        if field3 == "0":
+            return "done"
+        if self._sent_at is not None:
+            if field3 == self._from:
+                return "wait" if now - self._sent_at < self.SETTLE else "failed"
+            self._sent_at = None             # the last press showed up
+        if self.presses >= self.MAX_PRESSES:
+            return "failed"
+        self.presses += 1
+        self._from = field3
+        self._sent_at = now
+        return "press"
+
+    def timed_out(self, now: float) -> bool:
+        """True once a press has gone unanswered for SETTLE seconds (no readings at all)."""
+        return self._sent_at is not None and now - self._sent_at >= self.SETTLE

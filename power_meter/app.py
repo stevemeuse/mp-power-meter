@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import (QApplication, QButtonGroup, QFileDialog, QGridLayou
                              QLabel, QMainWindow, QMenu, QMessageBox, QVBoxLayout, QWidget)
 
 from . import DEFAULT_TCP_PORT, __version__, session
-from .protocol import Reading
+from .protocol import SWR_ALARMS, Reading
 from .settings import Settings, auto_scale
 from .setup_dialog import SetupDialog
 from .stats import CSV_HEADER, Measurement, Tracker, csv_row
@@ -55,6 +55,7 @@ class MainWindow(QMainWindow):
         self._msg_error = False
         self._link = "connecting"
         self._rx_times: list[float] = []
+        self.last_alarm: str | None = None      # field 3 of the latest reading
 
         self._build_ui()
         self._build_menus()
@@ -95,6 +96,12 @@ class MainWindow(QMainWindow):
                                      checkable=True, fill=REC_COLOR)
         self.rec_button.clicked.connect(lambda on: self.act_log.setChecked(on))
         row.addWidget(self.rec_button)
+        row.addSpacing(10)
+        self.alarm_button = PillButton("Alarm off", "")
+        self.alarm_button.clicked.connect(self.alarm_off)
+        row.addWidget(self.alarm_button)
+        self._alarm_busy = False
+        self._set_alarm_button(None)
         row.addStretch(1)
         self.mode_box = ReadoutBox("Pk/Avg/Tune", sample="Tune Up")
         self.mode_box.setToolTip("The meter's Peak/Average/Tune Up button: w = Average, W = Peak, T = Tune Up")
@@ -354,6 +361,7 @@ class MainWindow(QMainWindow):
         w.disconnected.connect(self._on_disconnected)
         w.no_data.connect(self._on_no_data)
         w.port_busy.connect(self.on_port_busy)
+        w.alarm_off_done.connect(self._on_alarm_off_done)
         self.worker = w
         w.start()
 
@@ -361,6 +369,38 @@ class MainWindow(QMainWindow):
         if self.worker is not None:
             self.worker.stop()
             self.worker = None
+        self._alarm_busy = False
+
+    # ---- SWR alarm ------------------------------------------------------------
+    def alarm_off(self) -> None:
+        """Step the meter's SWR alarm round to Off (the worker presses 'A' until it is)."""
+        if self.worker is None or self._alarm_busy:
+            return
+        self._alarm_busy = True
+        self._set_alarm_button(None)
+        self.message("Turning the SWR alarm off …")
+        self.worker.alarm_off()
+
+    def _on_alarm_off_done(self, ok: bool, text: str) -> None:
+        self._alarm_busy = False
+        self.message(text, error=not ok, timeout=5 if ok else 0)
+        self._set_alarm_button(self.last_alarm)
+
+    def _set_alarm_button(self, setting: str | None) -> None:
+        """setting: the meter's field 3, or None with no live data."""
+        b = self.alarm_button
+        if self._alarm_busy:
+            b.setEnabled(False)
+            b.setToolTip("Turning the SWR alarm off …")
+        elif setting is None:
+            b.setEnabled(False)
+            b.setToolTip("Turn the meter's SWR alarm off (no data from the meter)")
+        elif setting == "0":
+            b.setEnabled(False)
+            b.setToolTip("The meter's SWR alarm is off")
+        else:
+            b.setEnabled(True)
+            b.setToolTip(f"Turn the meter's SWR alarm off (set at {SWR_ALARMS.get(setting, setting)})")
 
     def _set_conn(self, ok: bool | None, text: str) -> None:
         if ok is None:
@@ -468,6 +508,8 @@ class MainWindow(QMainWindow):
         self.title_box.set(r.callsign or "—")
         self.mode_box.set(r.mode_name)
         self.hud.set_mode_letter(r.mode_letter)
+        self.last_alarm = r.field3
+        self._set_alarm_button(r.field3)
         self.mode_box.setToolTip(f"{r.mode_label}, set with the meter's Peak/Average/Tune Up button")
 
         if m.transmitting:
@@ -498,6 +540,8 @@ class MainWindow(QMainWindow):
         for w in (self.r_peak, self.r_avg, self.r_dbm, self.r_rl, self.r_z, self.r_phase, self.r_r, self.r_x,
                   self.mode_box):
             w.set("—", OFFLINE)
+        self.last_alarm = None
+        self._set_alarm_button(None)
         self.st_tx.setText("")
         self.st_rate.setText("")
 
