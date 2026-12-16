@@ -98,10 +98,9 @@ class MainWindow(QMainWindow):
         row.addWidget(self.rec_button)
         row.addSpacing(10)
         self.alarm_button = PillButton("Alarm off", "")
-        self.alarm_button.clicked.connect(self.alarm_off)
+        self.alarm_button.clicked.connect(self.toggle_alarm)
         row.addWidget(self.alarm_button)
-        self._alarm_busy = False
-        self._set_alarm_button(None)
+        self._alarm_busy = False               # greyed out by _show_offline() until data comes
         row.addStretch(1)
         self.mode_box = ReadoutBox("Pk/Avg/Tune", sample="Tune Up")
         self.mode_box.setToolTip("The meter's Peak/Average/Tune Up button: w = Average, W = Peak, T = Tune Up")
@@ -361,7 +360,7 @@ class MainWindow(QMainWindow):
         w.disconnected.connect(self._on_disconnected)
         w.no_data.connect(self._on_no_data)
         w.port_busy.connect(self.on_port_busy)
-        w.alarm_off_done.connect(self._on_alarm_off_done)
+        w.alarm_done.connect(self._on_alarm_done)
         self.worker = w
         w.start()
 
@@ -372,32 +371,41 @@ class MainWindow(QMainWindow):
         self._alarm_busy = False
 
     # ---- SWR alarm ------------------------------------------------------------
-    def alarm_off(self) -> None:
-        """Step the meter's SWR alarm round to Off (the worker presses 'A' until it is)."""
-        if self.worker is None or self._alarm_busy:
+    def toggle_alarm(self) -> None:
+        """Alarm on: step it round to Off. Alarm off: step it back to the set
+        point it had before (1.5 if we never saw one). The worker presses 'A'."""
+        if self.worker is None or self._alarm_busy or self.last_alarm is None:
             return
+        turning_off = self.last_alarm != "0"
+        target = "0" if turning_off else self.settings.swr_alarm_restore
         self._alarm_busy = True
-        self._set_alarm_button(None)
-        self.message("Turning the SWR alarm off …")
-        self.worker.alarm_off()
+        self._set_alarm_button(self.last_alarm)
+        self.message("Turning the SWR alarm off …" if turning_off else
+                     f"Turning the SWR alarm on at {SWR_ALARMS.get(target, target)} …")
+        self.worker.set_alarm(target)
 
-    def _on_alarm_off_done(self, ok: bool, text: str) -> None:
+    def _on_alarm_done(self, ok: bool, text: str) -> None:
         self._alarm_busy = False
         self.message(text, error=not ok, timeout=5 if ok else 0)
         self._set_alarm_button(self.last_alarm)
 
     def _set_alarm_button(self, setting: str | None) -> None:
-        """setting: the meter's field 3, or None with no live data."""
+        """setting: the meter's field 3, or None with no live data. Soft red
+        while the alarm is off; a click toggles it."""
         b = self.alarm_button
+        b.set_highlight(BAD_COLOR if setting == "0" else None)
+        self.hud.set_alarm_off(setting == "0")                 # red dot in the Small layout
+        restore = SWR_ALARMS.get(self.settings.swr_alarm_restore, self.settings.swr_alarm_restore)
         if self._alarm_busy:
             b.setEnabled(False)
-            b.setToolTip("Turning the SWR alarm off …")
+            b.setToolTip("Setting the SWR alarm …")
         elif setting is None:
             b.setEnabled(False)
             b.setToolTip("Turn the meter's SWR alarm off (no data from the meter)")
         elif setting == "0":
-            b.setEnabled(False)
-            b.setToolTip("The meter's SWR alarm is off")
+            b.setEnabled(True)
+            b.setToolTip("The meter's SWR alarm is off: nothing will warn you of a high SWR.\n"
+                         f"Click to turn it back on at {restore}")
         else:
             b.setEnabled(True)
             b.setToolTip(f"Turn the meter's SWR alarm off (set at {SWR_ALARMS.get(setting, setting)})")
@@ -509,6 +517,10 @@ class MainWindow(QMainWindow):
         self.mode_box.set(r.mode_name)
         self.hud.set_mode_letter(r.mode_letter)
         self.last_alarm = r.field3
+        if r.field3 != "0" and not self._alarm_busy:
+            # What turning it back on goes to. Not while stepping: the set
+            # points passed on the way round to Off aren't the user's choice.
+            self.settings.swr_alarm_restore = r.field3
         self._set_alarm_button(r.field3)
         self.mode_box.setToolTip(f"{r.mode_label}, set with the meter's Peak/Average/Tune Up button")
 

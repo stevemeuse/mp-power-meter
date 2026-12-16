@@ -63,10 +63,27 @@ class LayoutTests(unittest.TestCase):
         self.w.close()
         self.assertEqual(Settings.load().layout, "meter")
 
-    def reading(self, fwd=47.3):
+    def reading(self, fwd=47.3, alarm="1"):
         from power_meter.protocol import parse
         from tests.fake_meter import record
-        self.w.on_reading(parse(record(fwd)))
+        self.w.on_reading(parse(record(fwd, f3=alarm)))
+
+    def test_small_red_dot_while_swr_alarm_off(self):
+        self.w.set_layout("small")
+        self.settle()
+        hud = self.w.hud
+        self.reading(alarm="2")
+        self.assertFalse(hud.alarm_off)
+        self.reading(alarm="0")
+        self.assertTrue(hud.alarm_off)
+        self.assertIn("SWR alarm is off", hud.toolTip())
+        self.w._on_disconnected("connection refused")          # unknown now: no alarm dot
+        self.assertFalse(hud.alarm_off)
+        self.reading(alarm="0")
+        self.assertTrue(hud.alarm_off)
+        self.reading(alarm="1")                                # turned back on
+        self.assertFalse(hud.alarm_off)
+        self.assertNotIn("SWR alarm", hud.toolTip())
 
     def test_small_offline_greys_last_values_and_shows_red_dot(self):
         from power_meter.style import BAD_COLOR, GOOD_COLOR, WARN_COLOR

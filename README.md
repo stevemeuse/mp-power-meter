@@ -12,7 +12,8 @@ Software for the **TelePost LP-100A** digital vector RF wattmeter on Linux:
   read-out and bars, or a compact strip of forward, reflected and SWR values
   (also on the right-click menu; each layout remembers its own size).
   The **Alarm off** button (Full and Meter only) turns the meter's SWR alarm
-  off; it's greyed out while the alarm is already off.
+  off and turns soft red while it's off; click it again to turn the alarm
+  back on at the set point it had before.
   Like MP Rotor Control it picks up where you left off: window position and
   size, layout and settings, the last minute or so of chart data, and CSV
   recording if it was on when you quit.
@@ -26,7 +27,8 @@ Software for the **TelePost LP-100A** digital vector RF wattmeter on Linux:
 
 **Small** is a compact strip of forward, reflected and SWR, with the connection
 dot and, under it, the meter's Peak/Average/Tune Up letter (w, W or T) as the
-meter shows it:
+meter shows it. A red dot to the left of the connection dot means the meter's
+SWR alarm is off:
 
 ![Small layout](images/small.png)
 
@@ -130,5 +132,6 @@ Requires Python 3.10+, PyQt6 and pyserial.
   step with no reply (the next record shows the result): `A` steps the SWR
   alarm set point, `M` steps the mode / power range, and `F` steps
   Peak/Average/Tune Up. Only `A` is used so far, by **Alarm off**: it presses
-  `A`, waits for field 3 to change, and repeats until it reads `0` (giving up
-  after 12 presses, or 1.5 s without a change).
+  `A`, waits for field 3 to change, and repeats until it reads `0` (or, to turn
+  the alarm back on, the set point it had), giving up after 12 presses or 1.5 s
+  without a change.

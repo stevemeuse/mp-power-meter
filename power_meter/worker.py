@@ -7,7 +7,7 @@ import time
 
 from PyQt6.QtCore import QThread, pyqtSignal
 
-from .protocol import ALARM_STEP, AlarmOff, Reading
+from .protocol import ALARM_STEP, SWR_ALARMS, AlarmSet, Reading
 from .settings import Settings
 from .sources import MeterError, MeterSource, NetworkMeter, PortBusyError, SerialMeter
 
@@ -26,42 +26,47 @@ class MeterWorker(QThread):
     disconnected = pyqtSignal(str)        # reason
     no_data = pyqtSignal()
     port_busy = pyqtSignal(str, str)      # device, who
-    alarm_off_done = pyqtSignal(bool, str)  # ok, message
+    alarm_done = pyqtSignal(bool, str)  # ok, message
 
     def __init__(self, settings: Settings, parent=None):
         super().__init__(parent)
         self.settings = settings
         self._halt = threading.Event()
-        self._alarm_request = threading.Event()
-        self._alarm: AlarmOff | None = None
+        self._alarm_lock = threading.Lock()
+        self._alarm_target: str | None = None     # a request from the GUI, not yet started
+        self._alarm: AlarmSet | None = None
 
-    def alarm_off(self) -> None:
-        """Turn the meter's SWR alarm off. Answers with alarm_off_done."""
-        self._alarm_request.set()
+    def set_alarm(self, target: str) -> None:
+        """Step the meter's SWR alarm to ``target`` (field 3; "0" = Off).
+        Answers with alarm_done."""
+        with self._alarm_lock:
+            self._alarm_target = target
 
     def _alarm_step(self, src: MeterSource, r: Reading | None) -> None:
-        """Run the alarm-off job, if any, against the latest reading (None: none came)."""
-        if self._alarm_request.is_set():
-            self._alarm_request.clear()
-            self._alarm = AlarmOff()
+        """Run the alarm job, if any, against the latest reading (None: none came)."""
+        with self._alarm_lock:
+            target, self._alarm_target = self._alarm_target, None
+        if target is not None:
+            self._alarm = AlarmSet(target)
         job = self._alarm
         if job is None:
             return
+        want = SWR_ALARMS.get(job.target, job.target)
         now = time.monotonic()
         if r is None:
             if job.timed_out(now):
                 self._alarm = None
-                self.alarm_off_done.emit(False, "SWR alarm: no reply from the meter")
+                self.alarm_done.emit(False, "SWR alarm: no reply from the meter")
             return
         what = job.step(r.field3, now)
         if what == "press":
             src.send(ALARM_STEP)
         elif what == "done":
             self._alarm = None
-            self.alarm_off_done.emit(True, "SWR alarm off")
+            self.alarm_done.emit(True, "SWR alarm off" if job.target == "0" else f"SWR alarm on at {want}")
         elif what == "failed":
             self._alarm = None
-            self.alarm_off_done.emit(False, f"Couldn't turn the SWR alarm off (it's at {r.swr_alarm})")
+            self.alarm_done.emit(False, f"Couldn't set the SWR alarm to {want} (it's at {r.swr_alarm})")
 
     def stop(self) -> None:
         self._halt.set()
@@ -92,20 +97,21 @@ class MeterWorker(QThread):
             try:
                 while not self._halt.is_set():
                     r: Reading | None = src.read(timeout=1.0)
-                    self._alarm_step(src, r)
                     if r is None:
                         if not silent:
                             self.no_data.emit()
                             silent = True
-                        continue
-                    silent = False
-                    self.reading.emit(r)
+                    else:
+                        silent = False
+                        self.reading.emit(r)
+                    # After the reading, so the GUI has the result before alarm_done.
+                    self._alarm_step(src, r)
             except MeterError as e:
                 self.disconnected.emit(str(e))
                 reported = str(e)
                 if self._alarm is not None:
                     self._alarm = None
-                    self.alarm_off_done.emit(False, "SWR alarm: lost the connection")
+                    self.alarm_done.emit(False, "SWR alarm: lost the connection")
             finally:
                 src.close()
             self._halt.wait(RETRY_SECONDS)

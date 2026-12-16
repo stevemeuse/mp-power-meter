@@ -226,8 +226,9 @@ class Framer:
         return rest
 
 
-class AlarmOff:
-    """Turns the SWR alarm off by pressing ``A`` until field 3 reads ``0``.
+class AlarmSet:
+    """Sets the SWR alarm by pressing ``A`` until field 3 reads ``target``
+    (``"0"`` turns it off).
 
     The meter has no "set the alarm" command, only ``A``, which steps the set
     point and sends no reply. So each press waits for field 3 to change before
@@ -237,14 +238,15 @@ class AlarmOff:
     MAX_PRESSES = 2 * len(SWR_ALARMS)    # a full lap and then some
     SETTLE = 1.5                         # seconds for a press to show in the records
 
-    def __init__(self) -> None:
+    def __init__(self, target: str = "0") -> None:
+        self.target = target
         self.presses = 0
         self._sent_at: float | None = None
         self._from = ""
 
     def step(self, field3: str, now: float) -> str:
         """'press' (send ALARM_STEP now), 'wait', 'done', or 'failed'."""
-        if field3 == "0":
+        if field3 == self.target:
             return "done"
         if self._sent_at is not None:
             if field3 == self._from:

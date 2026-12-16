@@ -4,7 +4,7 @@ reading, cyan for the second), pill buttons with a cyan border when active."""
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF, QSize, Qt, pyqtSignal
+from PyQt6.QtCore import QEvent, QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
 from PyQt6.QtWidgets import QAbstractButton, QWidget
 
@@ -100,7 +100,8 @@ class ReadoutBox(QWidget):
 class PillButton(QAbstractButton):
     """Rotor's PanelButton: one centred bold label. Checkable ones get a cyan
     border while checked; ``fill`` makes the checked state a solid colour
-    instead (like rotor's green A button)."""
+    instead (like rotor's green A button). ``set_highlight`` tints the whole
+    button in a colour to show a state, whether or not it's enabled."""
 
     def __init__(self, label: str, tooltip: str = "", checkable: bool = False,
                  fill: QColor | None = None, parent=None):
@@ -109,6 +110,7 @@ class PillButton(QAbstractButton):
         self.setToolTip(tooltip)
         self.setCheckable(checkable)
         self.fill = fill
+        self.highlight: QColor | None = None
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
@@ -123,6 +125,17 @@ class PillButton(QAbstractButton):
         h = QFontMetrics(big_font(self.font())).height() + 10
         return QSize(max(fm.horizontalAdvance(self.text()) + 28, 64), h)
 
+    def set_highlight(self, color: QColor | None) -> None:
+        if color != self.highlight:
+            self.highlight = color
+            self.update()
+
+    def changeEvent(self, e):
+        if e.type() == QEvent.Type.EnabledChange:
+            self.setCursor(Qt.CursorShape.PointingHandCursor if self.isEnabled()
+                           else Qt.CursorShape.ArrowCursor)
+        super().changeEvent(e)
+
     def enterEvent(self, e):
         self.update()
         super().enterEvent(e)
@@ -135,6 +148,16 @@ class PillButton(QAbstractButton):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        if self.highlight is not None:
+            c = self.highlight
+            bg = QColor(c.red(), c.green(), c.blue(), 60)
+            border = QPen(QColor(c.red(), c.green(), c.blue(), 170), 1.5)
+            paint_panel(p, r, bg, border)
+            p.setFont(self._font())
+            p.setPen(c.lighter(120))
+            p.drawText(r, Qt.AlignmentFlag.AlignCenter, self.text())
+            p.end()
+            return
         text = TEXT_COLOR
         if self.isChecked() and self.fill is not None:
             bg = self.fill.lighter(115) if self.underMouse() and not self.isDown() else self.fill
@@ -177,9 +200,12 @@ class Hud(QWidget):
         self.show_dot = False                  # connection dot (Small layout)
         self.dot_color: QColor = OFFLINE
         self.mode_letter = ""                  # meter mode under the dot (Small layout)
+        self.alarm_off = False                 # red dot beside it: the meter's SWR alarm is off
+        self._status_tip = ""
 
     DOT = 10       # diameter of the connection dot
     DOT_ROOM = 22  # space kept for it on the right
+    ALARM_ROOM = 16  # and for the SWR-alarm-off dot to its left
 
     def set_dim(self, on: bool) -> None:
         """Grey out the values but keep them: the last reading before the
@@ -191,8 +217,22 @@ class Hud(QWidget):
     def set_status(self, color: QColor, tooltip: str) -> None:
         """Colour of the connection dot, and what hovering the read-out says."""
         self.dot_color = color
-        self.setToolTip(tooltip)
+        self._status_tip = tooltip
+        self._update_tip()
         self.update()
+
+    def set_alarm_off(self, on: bool) -> None:
+        """Show a red dot beside the connection dot: the meter's SWR alarm is off."""
+        if on != self.alarm_off:
+            self.alarm_off = on
+            self._update_tip()
+            self.update()
+
+    def _update_tip(self) -> None:
+        tip = self._status_tip
+        if self.alarm_off and self.show_dot:
+            tip += "\nRed dot: the meter's SWR alarm is off"
+        self.setToolTip(tip)
 
     def set_mode_letter(self, letter: str) -> None:
         """The meter's Peak/Average/Tune Up letter (w / W / T), under the connection dot."""
@@ -203,6 +243,7 @@ class Hud(QWidget):
     def set_show_dot(self, on: bool) -> None:
         if on != self.show_dot:
             self.show_dot = on
+            self._update_tip()
             self.updateGeometry()
             self.update()
 
@@ -246,13 +287,13 @@ class Hud(QWidget):
             w += self.GAP * (len(self.rows) - 1)
             tallest = max(QFontMetrics(big_font(self.font(), self._scale(sc))).height()
                           for _k, _l, sc, *_ in self.rows)
-            return QSize(w + 24 + (self.DOT_ROOM if self.show_dot else 0),
+            return QSize(w + 24 + (self.DOT_ROOM + self.ALARM_ROOM if self.show_dot else 0),
                          small.height() + tallest + 12)
         w, h = 0, 10
         for key, label, scale, *_ in self.rows:
             w = max(w, self._row_width(key, label, scale))
             h += small.height() + QFontMetrics(big_font(self.font(), scale)).height() + 2
-        return QSize(w + 24 + (self.DOT_ROOM if self.show_dot else 0), h)
+        return QSize(w + 24 + (self.DOT_ROOM + self.ALARM_ROOM if self.show_dot else 0), h)
 
     def minimumSizeHint(self) -> QSize:
         return self.sizeHint()
@@ -288,6 +329,14 @@ class Hud(QWidget):
             p.drawEllipse(QRectF(cx - 3, cy - d / 2 - 3, d + 6, d + 6))
             p.setBrush(self.dot_color)
             p.drawEllipse(QRectF(cx, cy - d / 2, d, d))
+            if self.alarm_off:
+                ax = cx - self.ALARM_ROOM
+                glow = QColor(BAD_COLOR)
+                glow.setAlpha(70)
+                p.setBrush(glow)
+                p.drawEllipse(QRectF(ax - 3, cy - d / 2 - 3, d + 6, d + 6))
+                p.setBrush(BAD_COLOR)
+                p.drawEllipse(QRectF(ax, cy - d / 2, d, d))
             if self.mode_letter:
                 f = QFont(self.font())
                 f.setBold(True)
