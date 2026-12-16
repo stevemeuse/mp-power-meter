@@ -121,8 +121,8 @@ There's no authentication, so keep the port on a trusted LAN (or use
 
 ```sh
 make test          # unit + end-to-end tests (fake meter on a pseudo-terminal)
-make deb           # ../mp-power-meter_X.Y.Z_all.deb
-make rpm           # ~/rpmbuild/RPMS/noarch/
+make deb           # dist/mp-power-meter_X.Y.Z_all.deb
+make rpm           # dist/mp-power-meter-X.Y.Z-1.noarch.rpm
 python3 -m tests.fake_meter    # a pretend LP-100A to try things without hardware
 ```
 
