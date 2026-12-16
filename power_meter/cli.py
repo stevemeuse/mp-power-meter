@@ -7,7 +7,6 @@ import csv
 import json
 import os
 import sys
-import time
 
 from . import DEFAULT_BAUD, DEFAULT_TCP_PORT, __version__
 from .sources import MeterError, MeterSource, NetworkMeter, PortBusyError, SerialMeter, parse_host
@@ -30,7 +29,7 @@ def open_source(args) -> MeterSource:
         return src
     except PortBusyError as e:
         print(f"{e}.", file=sys.stderr)
-        print(f"If mp-power-meterd is running, connect through it with: --host localhost", file=sys.stderr)
+        print("If mp-power-meterd is running, connect through it with: --host localhost", file=sys.stderr)
         if sys.stdin.isatty() and sys.stderr.isatty():
             ans = input("Connect to the daemon on localhost instead? [Y/n] ").strip().lower()
             if ans in ("", "y", "yes"):
@@ -129,7 +128,8 @@ def main(argv: list[str] | None = None) -> int:
         prog="mp-power-meter-cli",
         description="Read a TelePost LP-100A wattmeter, directly or through mp-power-meterd.")
     src = ap.add_mutually_exclusive_group()
-    src.add_argument("-s", "--serial", metavar="DEVICE", help="talk to the meter directly on this serial port")
+    src.add_argument("-s", "--serial", metavar="DEVICE",
+                     help="talk to the meter directly on this serial port")
     src.add_argument("-H", "--host", metavar="HOST[:PORT]",
                      help=f"connect to mp-power-meterd (default localhost:{DEFAULT_TCP_PORT})")
     ap.add_argument("-b", "--baud", type=int, default=DEFAULT_BAUD, help="serial baud rate (direct mode)")
@@ -144,8 +144,10 @@ def main(argv: list[str] | None = None) -> int:
 
     for name, helptext in (("watch", "show readings continuously"), ("log", "append readings to a CSV file")):
         p = sub.add_parser(name, help=helptext)
-        p.add_argument("--peak", type=float, default=2.0, metavar="S", help="peak-hold window, s (default 2)")
-        p.add_argument("--average", type=float, default=5.0, metavar="S", help="average window, s (default 5)")
+        p.add_argument("--peak", type=float, default=2.0, metavar="S",
+                       help="peak-hold window, s (default 2)")
+        p.add_argument("--average", type=float, default=5.0, metavar="S",
+                       help="average window, s (default 5)")
         if name == "watch":
             p.add_argument("--json", action="store_true", help="one JSON object per line")
             p.add_argument("--raw", action="store_true", help="print raw records")

@@ -9,9 +9,9 @@ DESTDIR    ?=
 PYTHON     ?= /usr/bin/python3
 COMMON     ?= ../mp-common
 APPDIR      = $(PREFIX)/share/$(NAME)
-DISTFILES   = Makefile README.md LICENSE $(NAME) $(NAME).spec power_meter tests data debian .github images
+DISTFILES   = Makefile README.md LICENSE $(NAME) $(NAME).spec power_meter tests docs data debian .github images
 
-.PHONY: all run install uninstall test dist deb rpm clean sync-common check-common
+.PHONY: all run install uninstall test dist deb rpm clean lint bump sync-common check-common
 
 all:
 	@:
@@ -26,11 +26,12 @@ define launcher
 endef
 
 install:
-	install -d $(DESTDIR)$(APPDIR)/power_meter $(DESTDIR)$(PREFIX)/bin \
+	install -d $(DESTDIR)$(APPDIR)/power_meter $(DESTDIR)$(APPDIR)/docs $(DESTDIR)$(PREFIX)/bin \
 	           $(DESTDIR)$(PREFIX)/share/applications $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps \
 	           $(DESTDIR)$(PREFIX)/share/metainfo $(DESTDIR)$(PREFIX)/share/man/man1 \
 	           $(DESTDIR)$(PREFIX)/share/man/man8 $(DESTDIR)$(UNITDIR) $(DESTDIR)$(SYSCONFDIR)/default
 	install -m 644 power_meter/*.py $(DESTDIR)$(APPDIR)/power_meter/
+	install -m 644 docs/USER_GUIDE.md $(DESTDIR)$(APPDIR)/docs/
 	install -m 644 data/$(NAME).svg $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps/
 	install -m 644 data/$(NAME).desktop $(DESTDIR)$(PREFIX)/share/applications/
 	install -m 644 data/$(NAME).metainfo.xml $(DESTDIR)$(PREFIX)/share/metainfo/
@@ -63,6 +64,13 @@ sync-common:
 
 check-common:
 	$(PYTHON) $(COMMON)/sync.py --check . power_meter
+
+# make bump V=X.Y.Z NOTES=notes.txt: the version in all five places, with changelog entries
+bump:
+	$(PYTHON) $(COMMON)/bump.py . power_meter $(V) --notes $(NOTES)
+
+lint:
+	ruff check .
 
 # Everything built here (tarball, .deb, .rpm) lands in ./dist, never in the parent directory.
 DISTDIR  := $(CURDIR)/dist

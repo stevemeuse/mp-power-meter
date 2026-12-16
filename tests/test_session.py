@@ -1,7 +1,6 @@
 """State kept across restarts: window geometry, recording, recent chart data."""
 
 import json
-import os
 import tempfile
 import time
 import unittest

@@ -26,9 +26,10 @@ and release. This file only adds what is specific to this repo.
 
 ## Specific to this app
 
-- `theme.py`, `style.py`, `serialports.py`, `settings_base.py`, `docs/MP-STYLE.md` and
-  `tests/test_vendored.py` are vendored from `../mp-common`: never edit them here. Change
-  mp-common, then `make sync-common` (`make check-common` shows whether a sync is due).
+- `theme.py`, `style.py`, `serialports.py`, `settings_base.py`, `helpmenu.py`,
+  `ruff.toml`, `docs/MP-STYLE.md` and `tests/test_vendored.py` are vendored from
+  `../mp-common`: never edit them here. Change mp-common, then `make sync-common`
+  (`make check-common` shows whether a sync is due).
 - Three binaries from one package; each has its own man page and `--version`.
 - The serial meter is read in a QThread (blocking pyserial); that's the style guide's rule
   for blocking serial I/O, not a gap.
@@ -40,7 +41,5 @@ and release. This file only adds what is specific to this repo.
 
 When working in these areas, move them to the style guide's pattern; don't copy them.
 
-1. **Help menu** has only About: add a User guide (F1) backed by `docs/USER_GUIDE.md`
-   (installed by the Makefile).
-2. **Test set-up** is in `tests/qt_helper.py` rather than `tests/__init__.py`; fine, but
+1. **Test set-up** is in `tests/qt_helper.py` rather than `tests/__init__.py`; fine, but
    every GUI test must import it first.

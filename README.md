@@ -21,6 +21,9 @@ Software for the **TelePost LP-100A** digital vector RF wattmeter on Linux:
   recording if it was on when you quit.
 - **`mp-power-meter-cli`**: the same readings in a terminal or script.
 
+*Part of the MP series: [MP Rotor Control](https://github.com/stevemeuse/mp-rotor-control), [MP Power Meter](https://github.com/stevemeuse/mp-power-meter),
+[MP Rig Display](https://github.com/stevemeuse/mp-rig-display). Shared code and style: [mp-common](https://github.com/stevemeuse/mp-common).*
+
 ![MP Power Meter, Full layout, transmitting about 8 W](images/main-window.png)
 
 **Meter only** keeps the read-out and bars:

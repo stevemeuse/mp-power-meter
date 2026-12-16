@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (QApplication, QButtonGroup, QFileDialog, QGridLayou
                              QLabel, QMainWindow, QMenu, QMessageBox, QVBoxLayout, QWidget)
 
 from . import DEFAULT_TCP_PORT, __author__, __url__, __version__, session
+from .helpmenu import show_about, show_user_guide
 from .protocol import SWR_ALARMS, Reading
 from .settings import Settings, auto_scale
 from .setup_dialog import SetupDialog
@@ -107,7 +108,8 @@ class MainWindow(QMainWindow):
         self._alarm_busy = False               # greyed out by _show_offline() until data comes
         row.addStretch(1)
         self.mode_box = ReadoutBox("Pk/Avg/Tune", sample="Tune Up")
-        self.mode_box.setToolTip("The meter's Peak/Average/Tune Up button: w = Average, W = Peak, T = Tune Up")
+        self.mode_box.setToolTip(
+            "The meter's Peak/Average/Tune Up button: w = Average, W = Peak, T = Tune Up")
         row.addWidget(self.mode_box)
         self.title_box = ReadoutBox("LP-100A", sample="WWWWWW")
         self.title_box.setToolTip("Callsign set in the meter")
@@ -243,7 +245,10 @@ class MainWindow(QMainWindow):
             self.theme_actions[key] = a
 
         h = mb.addMenu("&Help")
-        h.addAction("&About", self.about)
+        a = h.addAction("&User guide", self.show_help)
+        a.setShortcut(QKeySequence.StandardKey.HelpContents)
+        h.addSeparator()
+        h.addAction(f"&About {APP_NAME}", self.about)
 
     # ---- layouts --------------------------------------------------------------
     def set_layout(self, key: str) -> None:
@@ -679,17 +684,14 @@ class MainWindow(QMainWindow):
         self.st_log.setStyleSheet(f"color: {ERR_COLOR};")
         self.st_log.setToolTip(f"Appending to {path}")
 
+    def show_help(self) -> None:
+        show_user_guide(self, ROOT / "docs" / "USER_GUIDE.md", f"{APP_NAME} — User Guide")
+
     def about(self) -> None:
-        QMessageBox.about(
-            self, f"About {APP_NAME}",
-            f"<h3>{APP_NAME} {__version__}</h3>"
-            "<p><i>MP stands for Meat Proxy.</i></p>"
-            "<p>Forward and reflected power, SWR and logging for the TelePost LP-100A "
-            "wattmeter, directly on its serial port or through mp-power-meterd.</p>"
-            f"<p>By {__author__}</p>"
-            f'<p><a href="{__url__}">{__url__}</a><br>'
-            f'Report problems: <a href="{__url__}/issues">GitHub issues</a></p>'
-            "<p>License: GNU GPL v3 or later.</p>")
+        show_about(self, APP_NAME, __version__,
+                   "Forward and reflected power, SWR and logging for the TelePost LP-100A "
+                   "wattmeter, directly on its serial port or through mp-power-meterd.",
+                   __author__, __url__)
 
     def closeEvent(self, ev) -> None:
         self.stop()
