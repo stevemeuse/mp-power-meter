@@ -409,7 +409,7 @@ class MainWindow(QMainWindow):
         while the alarm is off; a click toggles it."""
         b = self.alarm_button
         b.set_highlight(BAD_COLOR if setting == "0" else None)
-        self.hud.set_alarm_off(setting == "0")                 # red dot in the Small layout
+        self.hud.set_warning("Red dot: the meter's SWR alarm is off" if setting == "0" else "")
         restore = SWR_ALARMS.get(self.settings.swr_alarm_restore, self.settings.swr_alarm_restore)
         if self._alarm_busy:
             b.setEnabled(False)

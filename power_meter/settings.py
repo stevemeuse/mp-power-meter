@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, fields
-
-from PyQt6.QtCore import QSettings
+from dataclasses import dataclass
 
 from . import DEFAULT_BAUD, DEFAULT_TCP_PORT
+from .settings_base import SettingsBase
 
 BAUD_RATES = [9600, 19200, 38400, 57600, 115200]
 FULL_SCALES = [0, 5, 10, 25, 50, 100, 200, 500, 1000, 1500, 2000, 3000, 5000]   # 0 = auto
@@ -14,7 +13,9 @@ AUTO_SCALES = [s for s in FULL_SCALES if s]
 
 
 @dataclass
-class Settings:
+class Settings(SettingsBase):
+    APP = "mp-power-meter"
+
     connection: str = "network"          # "network" (mp-power-meterd) | "serial" (direct)
     serial_device: str = ""
     baud_rate: int = DEFAULT_BAUD
@@ -33,30 +34,6 @@ class Settings:
     theme: str = "system"                # menus, dialogs, title bar: "system" | "light" | "dark"
     swr_alarm_restore: str = "1"         # field 3 the Alarm off button turns the alarm back on to
     window_geometry: str = ""            # base64 QMainWindow.saveGeometry(), as in rotor
-
-    @classmethod
-    def load(cls) -> "Settings":
-        q = QSettings("mp-power-meter", "mp-power-meter")
-        s = cls()
-        for f in fields(cls):
-            if q.contains(f.name):
-                default = getattr(s, f.name)
-                v = q.value(f.name)
-                try:
-                    if isinstance(default, bool):
-                        v = v if isinstance(v, bool) else str(v).lower() in ("1", "true", "yes")
-                    else:
-                        v = type(default)(v)
-                except (TypeError, ValueError):
-                    continue
-                setattr(s, f.name, v)
-        return s
-
-    def save(self) -> None:
-        q = QSettings("mp-power-meter", "mp-power-meter")
-        for f in fields(self):
-            q.setValue(f.name, getattr(self, f.name))
-        q.sync()
 
     def describe(self) -> str:
         if self.connection == "serial":

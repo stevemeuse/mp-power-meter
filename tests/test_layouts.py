@@ -73,16 +73,16 @@ class LayoutTests(unittest.TestCase):
         self.settle()
         hud = self.w.hud
         self.reading(alarm="2")
-        self.assertFalse(hud.alarm_off)
+        self.assertFalse(hud.warning)
         self.reading(alarm="0")
-        self.assertTrue(hud.alarm_off)
+        self.assertTrue(hud.warning)
         self.assertIn("SWR alarm is off", hud.toolTip())
         self.w._on_disconnected("connection refused")          # unknown now: no alarm dot
-        self.assertFalse(hud.alarm_off)
+        self.assertFalse(hud.warning)
         self.reading(alarm="0")
-        self.assertTrue(hud.alarm_off)
+        self.assertTrue(hud.warning)
         self.reading(alarm="1")                                # turned back on
-        self.assertFalse(hud.alarm_off)
+        self.assertFalse(hud.warning)
         self.assertNotIn("SWR alarm", hud.toolTip())
 
     def test_small_offline_greys_last_values_and_shows_red_dot(self):

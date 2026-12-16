@@ -7,10 +7,11 @@ SYSCONFDIR ?= /etc
 UNITDIR    ?= $(PREFIX)/lib/systemd/system
 DESTDIR    ?=
 PYTHON     ?= /usr/bin/python3
+COMMON     ?= ../mp-common
 APPDIR      = $(PREFIX)/share/$(NAME)
 DISTFILES   = Makefile README.md LICENSE $(NAME) $(NAME).spec power_meter tests data debian .github images
 
-.PHONY: all run install uninstall test dist deb rpm clean
+.PHONY: all run install uninstall test dist deb rpm clean sync-common check-common
 
 all:
 	@:
@@ -55,6 +56,13 @@ uninstall:
 
 test:
 	QT_QPA_PLATFORM=offscreen $(PYTHON) -m unittest discover -s tests -t . -v
+
+# Shared files from mp-common (checked out next to this repo); see docs/MP-STYLE.md section 9.
+sync-common:
+	$(PYTHON) $(COMMON)/sync.py . power_meter
+
+check-common:
+	$(PYTHON) $(COMMON)/sync.py --check . power_meter
 
 # Everything built here (tarball, .deb, .rpm) lands in ./dist, never in the parent directory.
 DISTDIR  := $(CURDIR)/dist

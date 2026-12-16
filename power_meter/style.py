@@ -1,3 +1,4 @@
+# Vendored from mp-common 0.1.0 (sha256 eba616b12ed6b522): edit it there, then run `make sync-common`.
 """The MP Rotor Control look: a dark canvas with translucent rounded panels,
 small grey upper-case labels and big bold values (orange for the main
 reading, cyan for the second), pill buttons with a cyan border when active."""
@@ -101,7 +102,8 @@ class PillButton(QAbstractButton):
     """Rotor's PanelButton: one centred bold label. Checkable ones get a cyan
     border while checked; ``fill`` makes the checked state a solid colour
     instead (like rotor's green A button). ``set_highlight`` tints the whole
-    button in a colour to show a state, whether or not it's enabled."""
+    button in a colour to show a state, whether or not it's enabled.
+    ``set_compact`` makes a smaller pill for tight layouts."""
 
     def __init__(self, label: str, tooltip: str = "", checkable: bool = False,
                  fill: QColor | None = None, parent=None):
@@ -111,6 +113,7 @@ class PillButton(QAbstractButton):
         self.setCheckable(checkable)
         self.fill = fill
         self.highlight: QColor | None = None
+        self.compact = False
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
@@ -120,8 +123,17 @@ class PillButton(QAbstractButton):
         f.setBold(True)
         return f
 
+    def set_compact(self, on: bool) -> None:
+        """Smaller pill: normal-height text box and tight padding."""
+        if on != self.compact:
+            self.compact = on
+            self.updateGeometry()
+            self.update()
+
     def sizeHint(self) -> QSize:
         fm = QFontMetrics(self._font())
+        if self.compact:
+            return QSize(max(fm.horizontalAdvance(self.text()) + 16, 38), fm.height() + 10)
         h = QFontMetrics(big_font(self.font())).height() + 10
         return QSize(max(fm.horizontalAdvance(self.text()) + 28, 64), h)
 
@@ -199,13 +211,13 @@ class Hud(QWidget):
         self.dim = False                       # grey every value (no live data)
         self.show_dot = False                  # connection dot (Small layout)
         self.dot_color: QColor = OFFLINE
-        self.mode_letter = ""                  # meter mode under the dot (Small layout)
-        self.alarm_off = False                 # red dot beside it: the meter's SWR alarm is off
+        self.mode_letter = ""                  # a mode letter under the dot (Small layout)
+        self.warning = ""                      # red dot beside it, and this added to the tooltip
         self._status_tip = ""
 
     DOT = 10       # diameter of the connection dot
     DOT_ROOM = 22  # space kept for it on the right
-    ALARM_ROOM = 16  # and for the SWR-alarm-off dot to its left
+    WARN_ROOM = 16   # and for the warning dot to its left
 
     def set_dim(self, on: bool) -> None:
         """Grey out the values but keep them: the last reading before the
@@ -221,21 +233,22 @@ class Hud(QWidget):
         self._update_tip()
         self.update()
 
-    def set_alarm_off(self, on: bool) -> None:
-        """Show a red dot beside the connection dot: the meter's SWR alarm is off."""
-        if on != self.alarm_off:
-            self.alarm_off = on
+    def set_warning(self, text: str) -> None:
+        """Show a red dot beside the connection dot, explained by ``text`` in the
+        tooltip ("Red dot: ..."); "" takes it away."""
+        if text != self.warning:
+            self.warning = text
             self._update_tip()
             self.update()
 
     def _update_tip(self) -> None:
         tip = self._status_tip
-        if self.alarm_off and self.show_dot:
-            tip += "\nRed dot: the meter's SWR alarm is off"
+        if self.warning and self.show_dot:
+            tip += "\n" + self.warning
         self.setToolTip(tip)
 
     def set_mode_letter(self, letter: str) -> None:
-        """The meter's Peak/Average/Tune Up letter (w / W / T), under the connection dot."""
+        """A one-letter mode (the LP-100A's w / W / T, say), under the connection dot."""
         if letter != self.mode_letter:
             self.mode_letter = letter
             self.update()
@@ -287,13 +300,13 @@ class Hud(QWidget):
             w += self.GAP * (len(self.rows) - 1)
             tallest = max(QFontMetrics(big_font(self.font(), self._scale(sc))).height()
                           for _k, _l, sc, *_ in self.rows)
-            return QSize(w + 24 + (self.DOT_ROOM + self.ALARM_ROOM if self.show_dot else 0),
+            return QSize(w + 24 + (self.DOT_ROOM + self.WARN_ROOM if self.show_dot else 0),
                          small.height() + tallest + 12)
         w, h = 0, 10
         for key, label, scale, *_ in self.rows:
             w = max(w, self._row_width(key, label, scale))
             h += small.height() + QFontMetrics(big_font(self.font(), scale)).height() + 2
-        return QSize(w + 24 + (self.DOT_ROOM + self.ALARM_ROOM if self.show_dot else 0), h)
+        return QSize(w + 24 + (self.DOT_ROOM + self.WARN_ROOM if self.show_dot else 0), h)
 
     def minimumSizeHint(self) -> QSize:
         return self.sizeHint()
@@ -329,8 +342,8 @@ class Hud(QWidget):
             p.drawEllipse(QRectF(cx - 3, cy - d / 2 - 3, d + 6, d + 6))
             p.setBrush(self.dot_color)
             p.drawEllipse(QRectF(cx, cy - d / 2, d, d))
-            if self.alarm_off:
-                ax = cx - self.ALARM_ROOM
+            if self.warning:
+                ax = cx - self.WARN_ROOM
                 glow = QColor(BAD_COLOR)
                 glow.setAlpha(70)
                 p.setBrush(glow)
