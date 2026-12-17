@@ -12,6 +12,8 @@ and release. This file only adds what is specific to this repo.
   pseudo-terminal device to use)
 - Tests: `make test`
 - Packages: `make deb`, `make rpm` (output in `dist/`)
+- README images: `make screenshots` (`tools/screenshots.py`: Dark theme, offscreen, fake or
+  dummy hardware; re-run after a visible UI change)
 
 ## Layout
 
