@@ -11,7 +11,11 @@ and release. This file only adds what is specific to this repo.
 - Fake meter for trying it without hardware: `python3 -m tests.fake_meter` (prints a
   pseudo-terminal device to use)
 - Tests: `make test`
-- Packages: `make deb`, `make rpm` (output in `dist/`)
+- Packages: `make deb`, `make rpm` (output in `dist/`). Windows zip and Apple Silicon
+  `.dmg`: CI only (PyInstaller, `packaging/bundle/`, unsigned trials). A release needs the
+  `.deb` and `.rpm`; the zip and `.dmg` are optional, each attached only if its tests and
+  bundle jobs pass (GitHub's Apple Silicon runners are sometimes all busy, and an
+  unclaimed job is cancelled)
 - README images: `make screenshots` (`tools/screenshots.py`: Dark theme, offscreen, fake or
   dummy hardware; re-run after a visible UI change)
 
