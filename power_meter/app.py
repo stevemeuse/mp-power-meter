@@ -364,7 +364,7 @@ class MainWindow(QMainWindow):
         self.set_display(s.display)
         self.act_top.setChecked(s.always_on_top)
         self.set_theme(s.theme)
-        self.setWindowTitle(s.describe())
+        self.setWindowTitle(f"{APP_NAME} — {s.describe()}")
         if getattr(self, "_layout", None) != s.layout:
             self.set_layout(s.layout)
 
@@ -490,7 +490,7 @@ class MainWindow(QMainWindow):
             if not self.settings.net_port:
                 self.settings.net_port = DEFAULT_TCP_PORT
             self.settings.save()
-            self.setWindowTitle(self.settings.describe())
+            self.setWindowTitle(f"{APP_NAME} — {self.settings.describe()}")
             self.start()
 
     # ---- readings -----------------------------------------------------------
@@ -710,12 +710,18 @@ def fmt_watts(w: float) -> str:
     return f"{w:.2f} W" if 0 < w < 10 else f"{w:.1f} W"
 
 
-def main(argv: list[str] | None = None) -> int:
-    app = QApplication(sys.argv if argv is None else argv)
+def set_identity(app: QApplication) -> None:
+    """Names for QSettings, the desktop file and the window icon. No display name: Qt
+    adds it to the end of every window title that doesn't already end with it, which
+    doubled "{APP_NAME} — <context>" (see MP-STYLE, Naming)."""
     app.setOrganizationName("mp-power-meter")
     app.setApplicationName("mp-power-meter")
-    app.setApplicationDisplayName(APP_NAME)
     app.setDesktopFileName("mp-power-meter")
+
+
+def main(argv: list[str] | None = None) -> int:
+    app = QApplication(sys.argv if argv is None else argv)
+    set_identity(app)
     icon = QIcon.fromTheme("mp-power-meter")
     if icon.isNull():                    # running from the source tree, not installed
         icon = QIcon(str(ROOT / "data" / "mp-power-meter.svg"))

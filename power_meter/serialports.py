@@ -1,4 +1,4 @@
-# Vendored from mp-common 0.3.0 (sha256 2f938c79920782e2): edit it there, then run `make sync-common`.
+# Vendored from mp-common 0.3.1 (sha256 2f938c79920782e2): edit it there, then run `make sync-common`.
 """Enumerate serial devices on the local machine.
 
 Uses pyserial when available (it filters out the phantom /dev/ttyS* ports
