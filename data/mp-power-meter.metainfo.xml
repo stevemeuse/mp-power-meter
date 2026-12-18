@@ -24,6 +24,13 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.0" date="2026-12-18">
+      <description>
+        <ul>
+          <li>New trial downloads of the window for Windows (zip) and Apple Silicon Macs (.dmg); the README explains how to install them. The daemon and the CLI stay Linux tools.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.12" date="2026-12-18">
       <description>
         <ul>
