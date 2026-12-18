@@ -123,12 +123,13 @@ There's no authentication, so keep the port on a trusted LAN (or use
 ## Windows and macOS (trial)
 
 **Windows (trial):** the [Releases](https://github.com/stevemeuse/mp-power-meter/releases) page has
-`mp-power-meter-<version>-windows.zip` when the Windows build passed. Unzip it anywhere and run
+`mp-power-meter-<version>-windows.zip` once the Windows
+build has passed. Unzip it anywhere and run
 `mp-power-meter.exe`. It isn't signed, so at the SmartScreen warning choose *More info*, then
 *Run anyway*.
 
 **macOS, Apple Silicon (trial):** the same page has `mp-power-meter-<version>-macos-arm64.dmg`
-when the Mac build passed, for M-series Macs (not Intel). MP Power Meter isn't signed or
+once the Mac build has passed, for M-series Macs (not Intel). MP Power Meter isn't signed or
 notarized by Apple, so macOS blocks the first start, and since macOS 15 Control-click ▸
 Open no longer gets past that:
 
