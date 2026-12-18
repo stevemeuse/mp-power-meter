@@ -12,7 +12,7 @@ import os
 import select
 import threading
 import time
-import tty
+import unittest
 
 
 def record(fwd: float, z: float = 61.1, phase: float = 2.9, swr: float = 1.23,
@@ -25,6 +25,10 @@ def record(fwd: float, z: float = 61.1, phase: float = 2.9, swr: float = 1.23,
 class FakeMeter(threading.Thread):
     def __init__(self, power=lambda t: 0.0, answer: bool = True):
         super().__init__(daemon=True)
+        try:
+            import tty   # POSIX only (it needs termios)
+        except ImportError:
+            raise unittest.SkipTest("no pseudo-terminals here (Windows)") from None
         self.master, slave = os.openpty()
         tty.setraw(slave)
         self.path = os.ttyname(slave)

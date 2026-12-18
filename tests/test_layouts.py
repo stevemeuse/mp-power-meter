@@ -53,11 +53,12 @@ class LayoutTests(unittest.TestCase):
         from power_meter.settings import Settings
         self.w.resize(1100, 700)
         self.settle()
+        size = (self.w.width(), self.w.height())   # Windows' wider fonts can make it a bit wider
         self.w.set_layout("small")
         self.settle()
         self.w.set_layout("full")
         self.settle()
-        self.assertEqual((self.w.width(), self.w.height()), (1100, 700))
+        self.assertEqual((self.w.width(), self.w.height()), size)
         self.w.set_layout("meter")
         self.settle()
         self.w.close()

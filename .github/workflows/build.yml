@@ -1,5 +1,7 @@
-# Builds and checks the .deb and .rpm on every push to main and every pull request.
-# Pushing a tag such as v0.2.0 also publishes a GitHub Release with both packages attached.
+# Builds and checks the .deb and .rpm on every push to main and every pull request, and
+# trial Windows and Apple Silicon macOS bundles (PyInstaller), with the tests run on both.
+# Pushing a tag such as v0.1.0 also publishes a GitHub Release: the .deb and .rpm are
+# required, the Windows .zip and macOS .dmg are attached when their jobs pass.
 name: Build packages
 
 on:
@@ -104,13 +106,199 @@ jobs:
           name: rpm
           path: out/*.rpm
 
+  windows-tests:
+    name: Tests on Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m pip install PyQt6 pyserial
+      - name: Unit tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -X faulthandler -m unittest discover -s tests -t . -v
+
+  windows:
+    name: Windows bundle (PyInstaller)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m pip install PyQt6 pyserial pyinstaller
+      - id: version
+        shell: bash
+        run: echo "version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' power_meter/__init__.py)" >> "$GITHUB_OUTPUT"
+      - name: Icon
+        run: python packaging/bundle/make_icon.py mp-power-meter.ico
+      - name: Bundle
+        # --paths: the entry script is in packaging/bundle, the power_meter package at the top.
+        # --specpath build: keep PyInstaller's spec away from the RPM's mp-power-meter.spec.
+        run: >
+          pyinstaller --noconfirm --windowed --name mp-power-meter --icon "${{ github.workspace }}/mp-power-meter.ico"
+          --paths "${{ github.workspace }}" --specpath build --collect-submodules power_meter
+          --add-data "${{ github.workspace }}/docs/USER_GUIDE.md:docs" --add-data "${{ github.workspace }}/data/mp-power-meter.svg:data"
+          packaging/bundle/mp-power-meter.py
+      - name: Check the bundle has Qt and the files the app reads
+        shell: pwsh
+        run: |
+          $base = "dist\mp-power-meter\_internal"
+          $need = "PyQt6\QtWidgets.pyd", "PyQt6\Qt6\bin\Qt6Core.dll",
+                  "PyQt6\Qt6\plugins\platforms\qwindows.dll", "PyQt6\Qt6\plugins\imageformats\qsvg.dll",
+                  "PyQt6\Qt6\plugins\iconengines\qsvgicon.dll", "docs\USER_GUIDE.md",
+                  "data\mp-power-meter.svg"
+          $missing = $need | Where-Object { -not (Test-Path (Join-Path $base $_)) }
+          if ($missing) { Write-Error "Missing from the bundle: $($missing -join ', ')"; exit 1 }
+          "bundle: $((Get-ChildItem -Recurse dist\mp-power-meter -File).Count) files"
+      - name: Start it and wait for its window (an error box has another title)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist\mp-power-meter\mp-power-meter.exe -PassThru
+          $title = ""
+          foreach ($i in 1..30) {
+            Start-Sleep -Seconds 1
+            $p.Refresh()
+            if ($p.HasExited) { Write-Error "mp-power-meter.exe exited with code $($p.ExitCode)"; exit 1 }
+            $title = $p.MainWindowTitle
+            if ($title -like "MP Power Meter*") { break }
+          }
+          Start-Sleep -Seconds 2
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("windows-screenshot.png")
+          Stop-Process -Id $p.Id
+          if ($title -notlike "MP Power Meter*") { Write-Error "No MP Power Meter window; window title: '$title'"; exit 1 }
+          if ($title -like "MP Power Meter*MP Power Meter*") { Write-Error "App name doubled in the title: '$title'"; exit 1 }
+          "window: $title"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-screenshot
+          path: windows-screenshot.png
+          if-no-files-found: ignore
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path dist\mp-power-meter -DestinationPath mp-power-meter-${{ steps.version.outputs.version }}-windows.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: mp-power-meter-${{ steps.version.outputs.version }}-windows.zip
+
+  macos-tests:
+    name: Tests on macOS
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m pip install PyQt6 pyserial
+      - name: Unit tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -X faulthandler -m unittest discover -s tests -t . -v
+
+  macos:
+    name: macOS bundle (PyInstaller, Apple Silicon)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m pip install PyQt6 pyserial pyinstaller pillow
+      - id: version
+        run: echo "version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' power_meter/__init__.py)" >> "$GITHUB_OUTPUT"
+      - name: Check this runner is Apple Silicon
+        run: test "$(uname -m)" = arm64
+      - name: Icon
+        run: python packaging/bundle/make_icon.py mp-power-meter.png
+      - name: Bundle
+        run: >
+          pyinstaller --noconfirm --windowed --name "MP Power Meter"
+          --osx-bundle-identifier com.mp-power-meter.mp-power-meter
+          --icon "$GITHUB_WORKSPACE/mp-power-meter.png"
+          --paths "$GITHUB_WORKSPACE" --specpath build --collect-submodules power_meter
+          --add-data "$GITHUB_WORKSPACE/docs/USER_GUIDE.md:docs" --add-data "$GITHUB_WORKSPACE/data/mp-power-meter.svg:data"
+          packaging/bundle/mp-power-meter.py
+      - name: Ad-hoc sign the whole app (Apple Silicon runs nothing unsigned) and verify
+        run: |
+          codesign --force --deep --sign - "dist/MP Power Meter.app"
+          codesign --verify --deep --strict --verbose=2 "dist/MP Power Meter.app"
+      - name: Check the bundle has Qt and the files the app reads
+        run: |
+          app="dist/MP Power Meter.app"
+          for f in libqcocoa.dylib libqsvg.dylib libqsvgicon.dylib QtWidgets.abi3.so; do
+            find "$app" -name "$f" | grep -q . || { echo "::error::Missing from the bundle: $f"; exit 1; }
+          done
+          test -e "$app/Contents/Frameworks/docs/USER_GUIDE.md" || { echo "::error::No docs/USER_GUIDE.md where the app looks"; exit 1; }
+          test -e "$app/Contents/Frameworks/data/mp-power-meter.svg" || { echo "::error::No data/mp-power-meter.svg where the app looks"; exit 1; }
+          file "$app/Contents/MacOS/MP Power Meter"
+          echo "bundle: $(find "$app" -type f | wc -l) files"
+      - name: Start it and wait for its window
+        run: |
+          python -m pip install pyobjc-framework-Quartz
+          "dist/MP Power Meter.app/Contents/MacOS/MP Power Meter" > run.log 2>&1 &
+          pid=$!
+          status=0
+          python - "$pid" <<'PY' || status=$?
+          import sys, time
+          import Quartz
+          pid = int(sys.argv[1])
+          for _ in range(30):
+              time.sleep(1)
+              wins = [w for w in Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionAll, Quartz.kCGNullWindowID)
+                      if w.get("kCGWindowOwnerPID") == pid and w.get("kCGWindowLayer") == 0
+                      and w.get("kCGWindowBounds", {}).get("Width", 0) > 300
+                      and w.get("kCGWindowBounds", {}).get("Height", 0) > 200]   # the main window, not a strip
+              if wins:
+                  print("window:", wins[0].get("kCGWindowName") or "(title hidden without screen-recording permission)",
+                        wins[0]["kCGWindowBounds"])
+                  sys.exit(0)
+          sys.exit("no MP Power Meter window after 30 s")
+          PY
+          screencapture -x macos-screenshot.png || true
+          kill $pid 2>/dev/null || true
+          cat run.log
+          exit $status
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: macos-screenshot
+          path: macos-screenshot.png
+          if-no-files-found: ignore
+      - name: Disk image (MP Power Meter.app and a link to Applications)
+        run: |
+          mkdir dmg && cp -R "dist/MP Power Meter.app" dmg/ && ln -s /Applications dmg/Applications
+          hdiutil create -volname "MP Power Meter" -srcfolder dmg -ov -format UDZO "mp-power-meter-${{ steps.version.outputs.version }}-macos-arm64.dmg"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: mp-power-meter-${{ steps.version.outputs.version }}-macos-arm64.dmg
+
   release:
     name: Publish GitHub Release
-    if: github.ref_type == 'tag'
-    needs: [versions, deb, rpm]
+    # Windows and macOS are optional: a failure there, or GitHub having no Mac free (a job
+    # nobody picks up is cancelled after 15 minutes), leaves that file out instead of
+    # stopping the release. The release still waits for them, so a slow build isn't left
+    # out; it needs only the version check and both Linux packages. Each extra file goes up
+    # only if its tests and its bundle both passed.
+    if: >-
+      always() && github.ref_type == 'tag'
+      && needs.versions.result == 'success' && needs.deb.result == 'success'
+      && needs.rpm.result == 'success'
+    needs: [versions, deb, rpm, windows-tests, windows, macos-tests, macos]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    env:
+      WIN_OK: ${{ needs.windows-tests.result == 'success' && needs.windows.result == 'success' }}
+      MAC_OK: ${{ needs.macos-tests.result == 'success' && needs.macos.result == 'success' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -130,11 +318,37 @@ jobs:
           * **Fedora and other RPM distributions:** download the `.rpm`, then
             `sudo dnf install ./mp-power-meter-*.noarch.rpm`
           EOF
+          if [ "$WIN_OK" = true ]; then
+            cat >> notes.md <<'EOF'
+          * **Windows (trial):** download the `-windows.zip`, unzip it anywhere and run
+            `mp-power-meter.exe`. It isn't signed: at the SmartScreen warning choose
+            *More info*, then *Run anyway*.
+          EOF
+          fi
+          if [ "$MAC_OK" = true ]; then
+            cat >> notes.md <<'EOF'
+          * **macOS, Apple Silicon (trial):** open the `-macos-arm64.dmg` and drag
+            *MP Power Meter* to Applications. It isn't signed by Apple, so the first start is
+            blocked: click *Done*, then in *System Settings > Privacy & Security* click
+            *Open Anyway* and confirm with your password. Repeat after each update.
+          EOF
+          fi
+          if [ "$WIN_OK" != true ] || [ "$MAC_OK" != true ]; then
+            if [ "$WIN_OK" != true ] && [ "$MAC_OK" != true ]; then missing="Windows or macOS builds"
+            elif [ "$WIN_OK" != true ]; then missing="Windows build"; else missing="macOS build"; fi
+            printf '\n*No %s in this release yet.*\n' "$missing" >> notes.md
+          fi
           cat notes.md
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" out/* \
+          files=(out/*.deb out/*.rpm)
+          if [ "$WIN_OK" = true ]; then files+=(out/*-windows.zip)
+          else echo "::warning::No Windows build in this release (tests: ${{ needs.windows-tests.result }}, bundle: ${{ needs.windows.result }})"; fi
+          if [ "$MAC_OK" = true ]; then files+=(out/*-macos-arm64.dmg)
+          else echo "::warning::No macOS build in this release (tests: ${{ needs.macos-tests.result }}, bundle: ${{ needs.macos.result }})"; fi
+          for f in "${files[@]}"; do [ -f "$f" ] || { echo "::error::Missing $f"; exit 1; }; done
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" \
             --title "MP Power Meter ${{ needs.versions.outputs.version }}" \
             --notes-file notes.md

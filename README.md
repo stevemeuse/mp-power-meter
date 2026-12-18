@@ -120,6 +120,31 @@ polls about 10 times a second. Try it with `nc shack-pc 4534`.
 There's no authentication, so keep the port on a trusted LAN (or use
 `--listen 127.0.0.1`).
 
+## Windows and macOS (trial)
+
+**Windows (trial):** the [Releases](https://github.com/stevemeuse/mp-power-meter/releases) page has
+`mp-power-meter-<version>-windows.zip` when the Windows build passed. Unzip it anywhere and run
+`mp-power-meter.exe`. It isn't signed, so at the SmartScreen warning choose *More info*, then
+*Run anyway*.
+
+**macOS, Apple Silicon (trial):** the same page has `mp-power-meter-<version>-macos-arm64.dmg`
+when the Mac build passed, for M-series Macs (not Intel). MP Power Meter isn't signed or
+notarized by Apple, so macOS blocks the first start, and since macOS 15 Control-click ▸
+Open no longer gets past that:
+
+1. Open the `.dmg` and drag **MP Power Meter** into **Applications**.
+2. Open MP Power Meter. macOS says it couldn't verify the app is free of malware: click
+   **Done** (not *Move to Trash*).
+3. Open **System Settings ▸ Privacy & Security**, scroll down to **Security**, and click
+   **Open Anyway** beside the line about MP Power Meter. The button is only there for about an
+   hour after the blocked start; if it's missing, try opening MP Power Meter again first.
+4. Confirm with your password or Touch ID, then click **Open**.
+
+After that it opens normally, until the next version: each update needs steps 2–4 again.
+These are the window only: `mp-power-meterd` and `mp-power-meter-cli` stay Linux tools.
+The window talks to the LP-100A on its serial port (`COMn` on Windows, `/dev/cu.*` on a
+Mac) or to `mp-power-meterd` on another computer.
+
 ## Building
 
 ```sh

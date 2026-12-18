@@ -30,7 +30,10 @@ class PortBusyError(MeterError):
 
 
 def port_users(device: str) -> list[tuple[int, str]]:
-    """Processes (visible to us) that have ``device`` open, as (pid, name)."""
+    """Processes (visible to us) that have ``device`` open, as (pid, name). Linux only: it
+    reads /proc, so elsewhere (Windows, macOS) it finds none."""
+    if not os.path.isdir("/proc"):
+        return []
     try:
         target = os.path.realpath(device)
     except OSError:
