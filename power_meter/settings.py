@@ -32,8 +32,11 @@ class Settings(SettingsBase):
     recording: bool = False              # was recording at quit: resume at start-up
     always_on_top: bool = False
     theme: str = "system"                # menus, dialogs, title bar: "system" | "light" | "dark"
+    check_updates: bool = True           # look for a newer release on GitHub once a day
     swr_alarm_restore: str = "1"         # field 3 the Alarm off button turns the alarm back on to
     window_geometry: str = ""            # base64 QMainWindow.saveGeometry(), as in rotor
+    skipped_version: str = ""            # a release the user chose to skip ("" = none)
+    last_update_check: int = 0           # when the last automatic update check ran (Unix time)
 
     def describe(self) -> str:
         if self.connection == "serial":

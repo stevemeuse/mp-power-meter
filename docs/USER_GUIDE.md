@@ -95,12 +95,30 @@ If you quit while recording, it carries on into the same file the next time you 
 | Power full scale | The power bar's top, or Automatic |
 | Chart length | 30 seconds to 10 minutes |
 | Theme | System, Light or Dark (also View ▸ Theme) |
+| Check GitHub for a newer version once a day | The update check (see [Updates](#updates)) |
 
 **Theme** sets the colours of the menus, dialogs and title bar. **System** follows the
 desktop's light or dark setting. The meter face itself stays dark.
 
 MP Power Meter remembers the window's place and size, the layout, the settings, the last
 minute or so of chart data, and whether it was recording.
+
+## Updates
+
+Once a day, a few seconds after it starts, MP Power Meter asks GitHub whether there's a
+newer release. If there is, a window shows what's new, with three buttons:
+
+- **Download** opens the right file in your web browser: the `.deb` or `.rpm` if you
+  installed a package, the Windows zip, or the Mac `.dmg`. Install it as you did the first
+  time; MP Power Meter installs nothing itself. Run from the source tree, it opens the
+  release page instead.
+- **Skip this version**: no more reminders until the next release.
+- **Later**: ask again tomorrow.
+
+**Help ▸ Check for updates…** asks straight away, and also says when you're up to date or
+GitHub couldn't be reached. To stop the daily check, clear **Check GitHub for a newer
+version once a day** in Setup. Nothing about you or your station is sent: only a request
+for the latest release.
 
 ## Keyboard shortcuts
 

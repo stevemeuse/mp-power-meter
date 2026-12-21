@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from PyQt6.QtWidgets import (QButtonGroup, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
-                             QFormLayout, QGroupBox, QHBoxLayout, QLineEdit, QPushButton,
-                             QRadioButton, QSpinBox, QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
+                             QDoubleSpinBox, QFormLayout, QGroupBox, QHBoxLayout, QLineEdit,
+                             QPushButton, QRadioButton, QSpinBox, QVBoxLayout, QWidget)
 
 from .serialports import list_serial_ports
 from .settings import BAUD_RATES, FULL_SCALES, Settings
@@ -91,6 +91,9 @@ class SetupDialog(QDialog):
         self.theme.setCurrentIndex(max(self.theme.findData(self._s.theme), 0))
         self.theme.setToolTip("Menus, dialogs and title bar. System follows the desktop's setting.")
         fl.addRow("Theme", self.theme)
+        self.check_updates = QCheckBox("Check GitHub for a newer version once a day")
+        self.check_updates.setChecked(self._s.check_updates)
+        fl.addRow(self.check_updates)
 
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         bb.accepted.connect(self.accept)
@@ -126,4 +129,5 @@ class SetupDialog(QDialog):
         s.full_scale_w = self.scale.currentData()
         s.chart_seconds = self.chart.currentData()
         s.theme = self.theme.currentData()
+        s.check_updates = self.check_updates.isChecked()
         return s

@@ -24,6 +24,14 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.3.0" date="2026-12-20">
+      <description>
+        <ul>
+          <li>Update check: once a day MP Power Meter asks GitHub for a newer release and offers to download it (Help &gt; Check for updates…; turn it off in Setup).</li>
+          <li>Dark title bar stays dark when Always on top is turned on or off (Linux, X11).</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.1" date="2026-12-18">
       <description>
         <ul>
