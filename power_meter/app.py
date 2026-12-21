@@ -24,6 +24,7 @@ from .style import (BAD_COLOR, BG_COLOR, DIM_TEXT, FORWARD_COLOR, GOOD_COLOR, OF
                     REFLECTED_COLOR, TEXT_COLOR, WARN_COLOR, Hud, PillButton, ReadoutBox,
                     swr_color)
 from .theme import THEMES, ThemeManager
+from .updates import Updates
 from .widgets import BarMeter, StripChart
 from .worker import MeterWorker
 
@@ -50,6 +51,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.settings = settings
         self.theme = theme
+        self.updates = Updates(self, lambda: self.settings, APP_NAME, __version__, __url__)
         self.tracker = Tracker(settings.peak_seconds, settings.average_seconds)
         self.worker: MeterWorker | None = None
         self.last: Measurement | None = None
@@ -248,6 +250,7 @@ class MainWindow(QMainWindow):
         a = h.addAction("&User guide", self.show_help)
         a.setShortcut(QKeySequence.StandardKey.HelpContents)
         h.addSeparator()
+        h.addAction("Check for &updates…", self.updates.check_now)
         h.addAction(f"&About {APP_NAME}", self.about)
 
     # ---- layouts --------------------------------------------------------------
@@ -734,4 +737,5 @@ def main(argv: list[str] | None = None) -> int:
     w.show()
     w.start()
     w.resume_recording()
+    w.updates.start()
     return app.exec()
