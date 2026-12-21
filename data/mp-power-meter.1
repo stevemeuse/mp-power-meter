@@ -1,8 +1,9 @@
-.TH MP-POWER-METER 1 "December 2026" "mp-power-meter 0.3.0" "User Commands"
+.TH MP-POWER-METER 1 "December 2026" "mp-power-meter 0.4.0" "User Commands"
 .SH NAME
 mp-power-meter, mp-power-meter-cli \- read a TelePost LP-100A RF wattmeter
 .SH SYNOPSIS
 .B mp-power-meter
+[\fB\-\-profile\fR \fINAME\fR]
 .br
 .B mp-power-meter-cli
 [\fB\-s\fR \fIDEVICE\fR | \fB\-H\fR \fIHOST\fR[:\fIPORT\fR]] [\fIoptions\fR]
@@ -32,6 +33,17 @@ Early LP-100A firmware used a slower baud rate (38400 before 1.2.0.0, 19200
 before 1.0.3); use \fB\-b\fR for one (untested). The meter's protocol doesn't identify
 its model, so anything that answers a 'P' with a well-formed record is treated
 as an LP-100A.
+.SH OPTIONS
+.TP
+.BI \-\-profile " NAME"
+(mp-power-meter only.) Use the settings of profile \fINAME\fR (letters, digits, \- _ .
+only) instead of the ordinary ones, so a second copy can run alongside the first with its
+own settings (another meter). A new profile starts from the defaults. The window title
+ends with [\fINAME\fR]. Its settings are in
+\fI~/.config/mp-power-meter/mp-power-meter\-NAME.conf\fR.
+.TP
+.B \-\-version
+Print the version and exit.
 .SH CLI OPTIONS
 .TP
 .BR \-s ", " \-\-serial " " \fIDEVICE\fR

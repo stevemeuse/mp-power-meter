@@ -23,6 +23,18 @@ offers to connect through the daemon instead.
 The status bar shows the connection on the right. **Main ▸ Reconnect** (Ctrl+Shift+R)
 tries again straight away; it also retries on its own every few seconds.
 
+### Two meters at once
+
+Run a second copy with its own settings by giving it a profile name:
+
+    mp-power-meter --profile hf2
+
+The profile keeps its own connection, layout, window place, chart history and the rest,
+and the window title ends with **[hf2]** so you can tell the windows apart. A new
+profile starts from the defaults: open Setup in that window and pick the second meter's
+port or daemon (a second mp-power-meterd needs a port of its own, such as 4535). Use the
+same `--profile` every time, for example in a copy of the desktop launcher.
+
 ## Reading the window
 
 - The **big read-out** is forward power. View ▸ **Live forward power** (Ctrl+1) shows it

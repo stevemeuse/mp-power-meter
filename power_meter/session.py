@@ -1,9 +1,10 @@
 """Recent readings kept across restarts (like MP Rotor Control's heard squares).
 
 The strip chart and the peak/average history are written to history.json
-beside the settings when the window closes. On the next start, only points
-still inside their time window come back, so a quick restart picks up where
-it left off and an old file is simply ignored.
+(history-NAME.json under ``--profile NAME``) beside the settings when the
+window closes. On the next start, only points still inside their time window
+come back, so a quick restart picks up where it left off and an old file is
+simply ignored.
 
 Times are stored as wall-clock seconds, because the monotonic clock the
 widgets use restarts with the program.
@@ -16,13 +17,13 @@ import os
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QSettings
+from .settings import Settings
 
 VERSION = 1
 
 
 def history_path() -> Path:
-    return Path(QSettings("mp-power-meter", "mp-power-meter").fileName()).with_name("history.json")
+    return Settings.data_file("history.json")              # history-NAME.json under --profile
 
 
 def save_history(chart, tracker, path: Path | None = None) -> None:

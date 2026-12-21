@@ -9,7 +9,7 @@ import sys
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QByteArray, QSettings, QSize, Qt, QTimer
+from PyQt6.QtCore import QByteArray, QSize, Qt, QTimer
 from PyQt6.QtGui import QAction, QActionGroup, QIcon, QKeySequence, QPalette
 from PyQt6.QtWidgets import (QApplication, QButtonGroup, QFileDialog, QGridLayout, QHBoxLayout,
                              QLabel, QMainWindow, QMenu, QMessageBox, QVBoxLayout, QWidget)
@@ -18,6 +18,7 @@ from . import DEFAULT_TCP_PORT, __author__, __url__, __version__, session
 from .helpmenu import show_about, show_user_guide
 from .protocol import SWR_ALARMS, Reading
 from .settings import Settings, auto_scale
+from .settings_base import with_profile
 from .setup_dialog import SetupDialog
 from .stats import CSV_HEADER, Measurement, Tracker, csv_row
 from .style import (BAD_COLOR, BG_COLOR, DIM_TEXT, FORWARD_COLOR, GOOD_COLOR, OFFLINE, REC_COLOR,
@@ -286,7 +287,7 @@ class MainWindow(QMainWindow):
         stays where it is. Full can be maximized; the compact layouts can't."""
         if key != self._layout:
             return
-        q = QSettings("mp-power-meter", "mp-power-meter")
+        q = Settings.qsettings()
         if key == "full" and q.value("maximized/full", False, type=bool):
             self.showMaximized()
             return
@@ -302,14 +303,14 @@ class MainWindow(QMainWindow):
             self.setMaximumWidth(16777215)
             self.setMinimumWidth(hint.width())
             default = QSize(max(hint.width(), 820 if key == "meter" else 0), hint.height())
-        size = QSettings("mp-power-meter", "mp-power-meter").value(f"size/{key}", default)
+        size = Settings.qsettings().value(f"size/{key}", default)
         if not isinstance(size, QSize):
             size = default
         self.resize(max(size.width(), hint.width()),
                     hint.height() if key != "full" else max(size.height(), hint.height()))
 
     def _remember_size(self, key: str) -> None:
-        q = QSettings("mp-power-meter", "mp-power-meter")
+        q = Settings.qsettings()
         maximized = self.isMaximized()
         q.setValue(f"maximized/{key}", maximized)
         q.setValue(f"size/{key}", self.normalGeometry().size() if maximized else self.size())
@@ -367,7 +368,7 @@ class MainWindow(QMainWindow):
         self.set_display(s.display)
         self.act_top.setChecked(s.always_on_top)
         self.set_theme(s.theme)
-        self.setWindowTitle(f"{APP_NAME} — {s.describe()}")
+        self.setWindowTitle(with_profile(f"{APP_NAME} — {s.describe()}"))
         if getattr(self, "_layout", None) != s.layout:
             self.set_layout(s.layout)
 
@@ -493,7 +494,7 @@ class MainWindow(QMainWindow):
             if not self.settings.net_port:
                 self.settings.net_port = DEFAULT_TCP_PORT
             self.settings.save()
-            self.setWindowTitle(f"{APP_NAME} — {self.settings.describe()}")
+            self.setWindowTitle(with_profile(f"{APP_NAME} — {self.settings.describe()}"))
             self.start()
 
     # ---- readings -----------------------------------------------------------

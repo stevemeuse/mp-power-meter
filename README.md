@@ -69,6 +69,7 @@ mp-power-meterd -d /dev/serial/by-id/usb-...-port0
 mp-power-meter-cli -H shack-pc watch
 mp-power-meter-cli -H shack-pc log power.csv --tx-only
 mp-power-meter                 # then Main > Setup to pick the daemon's host
+mp-power-meter --profile hf2   # a second window with its own settings, for another meter
 ```
 
 ### Running the daemon as a service
