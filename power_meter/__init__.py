@@ -1,6 +1,6 @@
 """MP Power Meter: daemon, CLI and Qt client for the TelePost LP-100A wattmeter."""
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 __author__ = "Steve Meuse, N1JFU"
 __url__ = "https://github.com/stevemeuse/mp-power-meter"
 

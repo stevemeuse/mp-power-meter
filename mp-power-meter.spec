@@ -2,7 +2,7 @@
 %{!?_unitdir:%global _unitdir %{_prefix}/lib/systemd/system}
 
 Name:           mp-power-meter
-Version:        0.3.0
+Version:        0.4.0
 Release:        1%{?dist}
 Summary:        RF power and SWR from a TelePost LP-100A wattmeter
 License:        GPL-3.0-or-later
@@ -71,6 +71,9 @@ make install DESTDIR=%{buildroot} PREFIX=%{_prefix} SYSCONFDIR=%{_sysconfdir} \
 %config(noreplace) %{_sysconfdir}/default/mp-power-meterd
 
 %changelog
+* Sun Dec 20 2026 Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com> - 0.4.0-1
+- New --profile NAME option: runs a second copy with its own settings (another meter). The window title ends with [NAME]; see the user guide.
+
 * Sun Dec 20 2026 Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com> - 0.3.0-1
 - Update check: once a day MP Power Meter asks GitHub for a newer release and offers to download it (Help > Check for updates…; turn it off in Setup).
 - Dark title bar stays dark when Always on top is turned on or off (Linux, X11).

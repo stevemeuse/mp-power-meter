@@ -24,6 +24,13 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.4.0" date="2026-12-20">
+      <description>
+        <ul>
+          <li>New --profile NAME option: runs a second copy with its own settings (another meter). The window title ends with [NAME]; see the user guide.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.0" date="2026-12-20">
       <description>
         <ul>
