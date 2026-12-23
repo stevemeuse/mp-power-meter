@@ -59,6 +59,14 @@ The LP-100A's protocol doesn't identify the meter's model or firmware, so
 the software can't check what it's talking to. Anything that answers a `P`
 with a well-formed record is treated as an LP-100A.
 
+## Install
+
+Download the package for your system from the
+[latest release](https://github.com/stevemeuse/mp-power-meter/releases/latest):
+
+* **Debian, Ubuntu, Mint, Raspberry Pi OS:** `sudo apt install ./mp-power-meter_*_all.deb`
+* **Fedora and other RPM distributions:** `sudo dnf install ./mp-power-meter-*.noarch.rpm`
+
 ## Quick start
 
 ```sh
